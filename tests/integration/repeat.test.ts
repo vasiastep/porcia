@@ -15,6 +15,7 @@ import { getMeal, readDay } from '@/server/queries/diary'
 import { getDish, getDishOption } from '@/server/queries/dishes'
 import { draftFromDish, draftFromMeal, draftFromRecipe } from '@/server/queries/drafts'
 import { getRecipe, listRecipes } from '@/server/queries/recipes'
+import { readStats } from '@/server/queries/stats'
 import { APPLE, BREAD } from '../support/samples'
 import { addMeal, addProduct, addPuree, dishPortion, mealInput, namesForMeal, ok, productAmount, productPortion, search, TODAY } from './helpers'
 import { request, signIn } from './request'
@@ -200,10 +201,12 @@ describe('copies and dates', () => {
     ok(await updateMeal({ ...moved, id, expectedVersion: 1 }))
     expect((await readDay(TODAY)).total.kcal).toBe(0)
     expect((await readDay(YESTERDAY)).total.kcal).toBeCloseTo(59.5, 8)
+    expect(await readStats(YESTERDAY, TODAY)).toMatchObject([{ total: { kcal: expect.closeTo(59.5, 8) } }, { total: null }])
     const dish = await Dish.findById(puree.id).lean()
     ok(await deleteMeal({ id, expectedVersion: 2 }))
     ok(await deleteMeal({ id, expectedVersion: 2 }))
     expect((await readDay(YESTERDAY)).meals).toEqual([])
+    expect(await readStats(YESTERDAY, TODAY)).toEqual([{ date: YESTERDAY, total: null }, { date: TODAY, total: null }])
     expect(await Dish.findById(puree.id).lean()).toEqual(dish)
   })
 
@@ -428,6 +431,7 @@ it('I03 every other private action and read is closed without a session', async 
   const reads = [
     () => getDish(puree.id), () => getDishOption(puree.id), () => getRecipe(recipeId), () => listRecipes(),
     () => draftFromDish(puree.id), () => draftFromRecipe(recipeId), () => draftFromMeal(meal.id),
+    () => readStats(TODAY, TODAY),
   ]
   for (const read of reads) await expect(read()).rejects.toMatchObject({ code: 'UNAUTHENTICATED' })
   expect([await everything(), await Recipe.find().lean()]).toEqual(before)

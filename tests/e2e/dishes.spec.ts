@@ -103,6 +103,10 @@ test('E10 a cheesecake from a cafe is recorded as a one-off portion for yesterda
   await page.getByRole('button', { name: 'Додати продукт або страву' }).click()
   await page.getByRole('dialog').getByRole('searchbox').fill('Чізкейк')
   await expect(page.getByRole('dialog').getByText('Нічого не знайдено')).toBeVisible()
+
+  await page.goto('/stats')
+  await expect(page.getByRole('row', { name: /^вчора/ }).getByRole('cell')).toHaveText(['410', '7', '28', '32'])
+  await expect(page.getByRole('row', { name: /^Калорії/ })).toContainText(/410\s*410/)
 })
 
 test('two dishes with the same name are told apart by their dates', async ({ owner: page, db }) => {

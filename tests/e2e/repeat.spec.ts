@@ -124,6 +124,9 @@ test('E09 a corrected soup updates two recorded meals only after the choice', as
     await page.goto(`/diary?date=${day(offset)}`)
     await expect(total(page)).toContainText(/86\s*ккал/)
   }
+  await page.goto('/stats')
+  // Two portions of 85,5 kcal, only yesterday is in the average.
+  await expect(page.getByRole('row', { name: /^Калорії/ })).toContainText(/86\s*171/)
 })
 
 test('a recipe from a dish starts a new cooking, and a used product cannot be deleted', async ({ owner: page, db }) => {
