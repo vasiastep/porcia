@@ -1,12 +1,11 @@
 import type { Difference } from '@/components/forms/conflict-panel'
 import { numberOrNaN, type Parsed } from '@/components/products/product-draft'
 import { refreshLine, sourceLine, type SourceLine } from '@/components/sources/source-line'
-import type { DishView, ProductOption } from '@/domain/contract'
+import type { DishDraftView, DishView, ProductOption } from '@/domain/contract'
 import { formatDate, localDate } from '@/domain/dates'
 import { formatTenths, parseDecimal, tidyGrams, toDecimalInput } from '@/domain/numbers'
-import { dishNutrition, sameNutrition } from '@/domain/nutrition'
+import { dishNutrition } from '@/domain/nutrition'
 import { FUTURE_DATE } from '@/domain/rules'
-import type { Nutrition } from '@/domain/types'
 import { dishInputSchema, fieldErrors, type DishInput } from '@/validation/records'
 
 export type DishDraft = {
@@ -21,6 +20,12 @@ export type DishDraft = {
 }
 
 export type DishStart = { name: string; lines: SourceLine[] }
+
+/** Copied ingredients take the current values of the products. The change is marked before saving. */
+export const dishStart = ({ name, lines }: DishDraftView): DishStart => ({
+  name,
+  lines: lines.map(({ product, grams, changedFromKcal }) => ({ ...sourceLine(product, product.per100, grams), changedFromKcal })),
+})
 
 /** A new cooking always starts today by the calendar of the device and without the cooked weight. */
 export function newDishDraft(now: Date, start: DishStart = { name: '', lines: [] }): DishDraft {
@@ -139,7 +144,3 @@ export function dishDifferences(draft: DishDraft, dish: DishView): Difference[] 
   }
   return rows.filter((row) => row.saved !== row.mine)
 }
-
-/** Whether saving would ask about recorded portions. */
-export const changesPer100 = (before: Nutrition | null, after: Nutrition | null) =>
-  before !== null && after !== null && !sameNutrition(before, after)

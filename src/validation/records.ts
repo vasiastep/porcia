@@ -125,6 +125,22 @@ export type CreateDish = z.output<typeof createDishSchema>
 export type UpdateDish = z.output<typeof updateDishSchema>
 export type Edit = z.output<typeof editSchema>
 
+const recipeFields = {
+  name,
+  items: z
+    .array(z.strictObject({ productId: id, grams: weight }))
+    .min(1, 'Додайте хоча б один продукт')
+    .superRefine(withoutRepeats('Цей продукт уже є в рецепті', ({ productId }) => productId)),
+}
+export const recipeInputSchema = z.strictObject(recipeFields)
+export const createRecipeSchema = z.strictObject({ ...create, ...recipeFields })
+export const updateRecipeSchema = z.strictObject({ ...edit, ...recipeFields })
+export const recipeFromDishSchema = z.strictObject({ ...create, dishId: id, dishVersion: version })
+export type RecipeInput = z.output<typeof recipeInputSchema>
+export type CreateRecipe = z.output<typeof createRecipeSchema>
+export type UpdateRecipe = z.output<typeof updateRecipeSchema>
+export type RecipeFromDish = z.output<typeof recipeFromDishSchema>
+
 export const editSchema = z.strictObject(edit)
 export const idSchema = id
 

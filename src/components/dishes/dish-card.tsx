@@ -1,18 +1,19 @@
 'use client'
 
-import Link from 'next/link'
-import { Button } from '@/components/ui/button'
-import { useToday } from '@/components/layout/device-clock'
+import { useHydrated, useToday } from '@/components/layout/device-clock'
 import type { DishView } from '@/domain/contract'
 import { formatRelativeDate } from '@/domain/dates'
 import { formatKcal, formatTenths } from '@/domain/numbers'
 import { dishNutrition, forGrams } from '@/domain/nutrition'
+import { DishActions } from './dish-actions'
 import { DishNutrition } from './dish-nutrition'
 import { DishStatusBadge } from './dish-status'
 
+/** The server renders the card too, but its buttons need an id created in the browser. */
 export function DishCard({ dish }: { dish: DishView }) {
+  const hydrated = useHydrated()
   const today = useToday()
-  const { id, status, preparedOn, cookedWeightG, ingredients } = dish
+  const { status, preparedOn, cookedWeightG, ingredients } = dish
   const { total, per100, ingredientsWeightG } = dishNutrition(ingredients, cookedWeightG)
   return (
     <div className="flex flex-col gap-4 pb-8">
@@ -20,18 +21,7 @@ export function DishCard({ dish }: { dish: DishView }) {
         <DishStatusBadge status={status} />
         <span className="text-muted-foreground">приготовано {formatRelativeDate(preparedOn, today)}</span>
       </p>
-      <div className="flex flex-col gap-2">
-        {status === 'cooking' && (
-          <Button asChild size="lg">
-            <Link href={`/dishes/${id}?edit=weight`}>Внести готову вагу</Link>
-          </Button>
-        )}
-        {status === 'available' && (
-          <Button asChild size="lg">
-            <Link href={`/diary/new?dish=${id}`}>Додати до прийому їжі</Link>
-          </Button>
-        )}
-      </div>
+      {hydrated && <DishActions dish={dish} />}
       <section aria-label="Поживність страви" className="rounded-xl border bg-card p-4">
         <DishNutrition total={total} per100={per100} initial={per100 ? 'per100' : 'total'} />
       </section>
@@ -59,9 +49,6 @@ export function DishCard({ dish }: { dish: DishView }) {
           </div>
         </dl>
       </section>
-      <Button asChild variant="outline">
-        <Link href={`/dishes/${id}?edit=1`}>Редагувати</Link>
-      </Button>
     </div>
   )
 }

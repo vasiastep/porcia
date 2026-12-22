@@ -7,14 +7,17 @@ import { DishList } from '@/components/dishes/dish-list'
 import { SearchBox } from '@/components/layout/search-box'
 import { Button } from '@/components/ui/button'
 import { isCalendarDate } from '@/domain/dates'
+import { plural } from '@/domain/text'
 import { forPage } from '@/server/auth/guard'
 import { listDishes } from '@/server/queries/dishes'
+import { listRecipes } from '@/server/queries/recipes'
 
 export const metadata: Metadata = { title: 'Страви' }
 
 const TABS = [
   { tab: 'available', label: 'У наявності' },
   { tab: 'finished', label: 'Закінчилися' },
+  { tab: 'recipes', label: 'Рецепти' },
 ] as const
 
 export default async function DishesPage({ searchParams }: PageProps<'/dishes'>) {
@@ -27,8 +30,8 @@ export default async function DishesPage({ searchParams }: PageProps<'/dishes'>)
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">Страви</h1>
         <Button asChild>
-          <Link href="/dishes/new">
-            <PlusIcon /> Нова страва
+          <Link href={tab === 'recipes' ? '/recipes/new' : '/dishes/new'}>
+            <PlusIcon /> {tab === 'recipes' ? 'Новий рецепт' : 'Нова страва'}
           </Link>
         </Button>
       </div>
@@ -44,9 +47,15 @@ export default async function DishesPage({ searchParams }: PageProps<'/dishes'>)
           </Link>
         ))}
       </nav>
-      <SearchBox key={tab} label="Пошук страви" />
-      <DateFilter />
-      <Dishes tab={tab} date={date} query={query} />
+      <SearchBox key={tab} label={tab === 'recipes' ? 'Пошук рецепта' : 'Пошук страви'} />
+      {tab === 'recipes' ? (
+        <Recipes query={query} />
+      ) : (
+        <>
+          <DateFilter />
+          <Dishes tab={tab} date={date} query={query} />
+        </>
+      )}
     </div>
   )
 }
@@ -78,5 +87,38 @@ async function Dishes({ tab, date, query }: { tab: 'available' | 'finished'; dat
         </div>
       )}
     </>
+  )
+}
+
+async function Recipes({ query }: { query: string }) {
+  const recipes = await forPage(() => listRecipes(query))
+  if (recipes.length === 0) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-8 text-center text-muted-foreground">
+        <p>{query.trim() ? 'Нічого не знайдено' : 'Тут будуть зразки страв із кількостями продуктів'}</p>
+        {query.trim() && (
+          <Button asChild variant="outline">
+            <Link href="/dishes?tab=recipes">Очистити пошук</Link>
+          </Button>
+        )}
+      </div>
+    )
+  }
+  return (
+    <ul aria-label="Рецепти" className="divide-y overflow-hidden rounded-xl border bg-card">
+      {recipes.map(({ id, name, products }) => (
+        <li key={id} className="relative flex items-center justify-between gap-3 px-4 py-3">
+          <div className="min-w-0">
+            <Link href={`/recipes/${id}`} className="font-medium wrap-anywhere after:absolute after:inset-0">
+              {name}
+            </Link>
+            <span className="block text-sm text-muted-foreground">{plural(products, 'продукт', 'продукти', 'продуктів')}</span>
+          </div>
+          <Button asChild variant="secondary" className="relative">
+            <Link href={`/dishes/new?recipe=${id}`}>Приготувати</Link>
+          </Button>
+        </li>
+      ))}
+    </ul>
   )
 }

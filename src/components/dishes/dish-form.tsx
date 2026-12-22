@@ -12,31 +12,37 @@ import { useSave } from '@/components/forms/use-save'
 import { useHydrated, useToday } from '@/components/layout/device-clock'
 import { applyChangedSources } from '@/components/sources/source-line'
 import { Button } from '@/components/ui/button'
-import type { DishView } from '@/domain/contract'
+import type { DishDraftView, DishView } from '@/domain/contract'
 import { localDate } from '@/domain/dates'
 import { formatTenths } from '@/domain/numbers'
+import { dishNutrition } from '@/domain/nutrition'
 import { createDish, updateDish } from '@/server/actions/dishes'
 import {
   dishDifferences,
   dishDraft,
+  dishStart,
   newDishDraft,
   parseDish,
   previewDish,
   rebaseDish,
   withIngredientsWeight,
   type DishDraft,
-  type DishStart,
 } from './dish-draft'
 import { DishNutrition } from './dish-nutrition'
+import { DishStartChoice, type RecipeChoice } from './dish-start'
 import { useProductLines } from './product-lines'
+import { RecordedPortionsDialog } from './recorded-portions-dialog'
 
 /** The date of a new dish comes from the device, so the form waits for hydration. */
-export function NewDish({ start, children }: { start?: DishStart; children?: React.ReactNode }) {
+export function NewDish({ copy, recipes }: { copy: DishDraftView | null; recipes: RecipeChoice[] }) {
   if (!useHydrated()) return null
   return (
-    <DishForm dish={null} create={() => newDishDraft(new Date(), start)}>
-      {children}
-    </DishForm>
+    <DishForm
+      dish={null}
+      create={() => newDishDraft(new Date(), copy ? dishStart(copy) : undefined)}
+      missing={copy?.missing}
+      start={copy ? null : <DishStartChoice recipes={recipes} />}
+    />
   )
 }
 
@@ -44,14 +50,21 @@ export function EditDish({ dish, focusWeight }: { dish: DishView; focusWeight: b
   return useHydrated() ? <DishForm dish={dish} create={() => dishDraft(dish)} focusWeight={focusWeight} /> : null
 }
 
-type Props = { dish: DishView | null; create: () => DishDraft; focusWeight?: boolean; children?: React.ReactNode }
+type Props = {
+  dish: DishView | null
+  create: () => DishDraft
+  focusWeight?: boolean
+  missing?: string[]
+  start?: React.ReactNode
+}
 
-function DishForm({ dish, create, focusWeight = false, children }: Props) {
+function DishForm({ dish, create, focusWeight = false, missing = [], start }: Props) {
   const router = useRouter()
   const today = useToday()
   const [draft, setDraft] = useState(create)
   const [initial] = useState(draft)
   const [fields, setFields] = useState<Record<string, string>>({})
+  const [affectedMeals, setAffectedMeals] = useState<number | null>(null)
   const [refreshing, startRefresh] = useTransition()
   const save = useSave()
 
@@ -70,8 +83,8 @@ function DishForm({ dish, create, focusWeight = false, children }: Props) {
   }
   const products = useProductLines({ path: 'ingredients', label: 'Продукти', draft, fields, onChange: change })
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault()
+  async function submit(recordedPortions?: 'update' | 'keep') {
+    setAffectedMeals(null)
     const parsed = parseDish(draft, localDate(new Date()), wasWeighed)
     if (!parsed.ok) {
       setFields(parsed.fields)
@@ -80,7 +93,7 @@ function DishForm({ dish, create, focusWeight = false, children }: Props) {
     const { id, version } = draft
     const { input } = parsed
     const result = await save.run(() =>
-      version === null ? createDish({ id, ...input }) : updateDish({ id, expectedVersion: version, ...input }),
+      version === null ? createDish({ id, ...input }) : updateDish({ id, expectedVersion: version, ...input, ...(recordedPortions ? { recordedPortions } : {}) }),
     )
     if (!result) return
     if (result.ok) {
@@ -88,6 +101,7 @@ function DishForm({ dish, create, focusWeight = false, children }: Props) {
       router.replace(`/dishes/${id}`)
       return
     }
+    if (result.code === 'RECORDED_PORTIONS') return setAffectedMeals(result.affectedMeals ?? 0)
     if (result.sources) setDraft(applyChangedSources(draft, result.sources))
     if (result.fields) {
       setFields(result.fields)
@@ -99,7 +113,13 @@ function DishForm({ dish, create, focusWeight = false, children }: Props) {
   return (
     <>
       <UnsavedGuard dirty={draft !== initial && !save.done} />
-      <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-5">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          void submit()
+        }}
+        noValidate
+        className="flex flex-1 flex-col gap-5">
         {changedElsewhere && (
           <ConflictPanel
             title="Страва змінилася в іншому місці"
@@ -119,7 +139,12 @@ function DishForm({ dish, create, focusWeight = false, children }: Props) {
             Відкрити збережену страву
           </Link>
         )}
-        {children}
+        {draft === initial && start}
+        {missing.length > 0 && (
+          <p className="rounded-xl border border-chart-3 bg-card p-4">
+            Цих продуктів уже немає: <strong className="font-semibold">{missing.join(', ')}</strong>. За потреби додайте заміну.
+          </p>
+        )}
         <Field
           id="name"
           label="Назва"
@@ -165,11 +190,18 @@ function DishForm({ dish, create, focusWeight = false, children }: Props) {
           label={draft.cookedWeightG.trim() === '' && !wasWeighed ? 'Зберегти, зважу пізніше' : 'Зберегти'}
           pending={save.pending || refreshing}
           done={save.done}
-          failure={save.failure}
+          failure={save.failure?.code === 'RECORDED_PORTIONS' ? null : save.failure}
           list="/dishes"
         />
       </form>
       {products.panel}
+      <RecordedPortionsDialog
+        affectedMeals={affectedMeals}
+        kcalBefore={dish ? (dishNutrition(dish.ingredients, dish.cookedWeightG).per100?.kcal ?? 0) : 0}
+        kcalAfter={per100?.kcal ?? 0}
+        onChoose={(choice) => void submit(choice)}
+        onBack={() => setAffectedMeals(null)}
+      />
     </>
   )
 }

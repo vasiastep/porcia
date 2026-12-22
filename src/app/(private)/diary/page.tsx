@@ -4,6 +4,7 @@ import { PlusIcon } from 'lucide-react'
 import { DayHeader } from '@/components/diary/day-header'
 import { MealCard } from '@/components/diary/meal-card'
 import { OpenToday } from '@/components/diary/open-today'
+import { RepeatPrevious } from '@/components/diary/repeat-previous'
 import { NutritionGrid } from '@/components/nutrition-values'
 import { Button } from '@/components/ui/button'
 import { isCalendarDate } from '@/domain/dates'
@@ -33,6 +34,7 @@ export default async function DiaryPage({ searchParams }: PageProps<'/diary'>) {
           ))}
         </ul>
       )}
+      <RepeatPrevious date={day.date} previous={day.previous} />
       <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] z-20 px-4 pb-2 md:static md:p-0">
         <Button asChild size="lg" className="w-full shadow-lg md:shadow-none">
           <Link href={`/diary/new?date=${day.date}`}>

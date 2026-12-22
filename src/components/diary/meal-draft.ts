@@ -1,7 +1,7 @@
 import type { Difference } from '@/components/forms/conflict-panel'
 import { numberOrNaN, parseNutrition, type NutritionDraft, type Parsed } from '@/components/products/product-draft'
 import { refreshLine, sourceLine, type SourceLine } from '@/components/sources/source-line'
-import type { MealLineView, MealView, SourceOption } from '@/domain/contract'
+import type { MealCopyView, MealLineView, MealView, SourceOption } from '@/domain/contract'
 import { formatDate, localDate, localTime } from '@/domain/dates'
 import { formatTenths, parseDecimal, toDecimalInput } from '@/domain/numbers'
 import { mealNutrition, portionNutrition, type EatenPortion } from '@/domain/nutrition'
@@ -75,6 +75,15 @@ function storedLine(line: MealLineView): DraftLine {
     finish: false,
     changedFromKcal: null,
   }
+}
+
+/** A copy keeps the time and the type of the original, takes new ids and no «Остання порція». */
+export function copiedMealDraft(copy: MealCopyView, date: string | null, now: Date): MealDraft {
+  let draft: MealDraft = { ...newMealDraft(date, now), eatenAt: copy.eatenAt, timeIsSet: true, mealType: copy.mealType }
+  for (const line of copy.lines) {
+    draft = line.source ? addSource(draft, line.source, line.grams).draft : saveOneOff(draft, null, line.name, line.total)
+  }
+  return draft
 }
 
 export function changeDate(draft: MealDraft, eatenOn: string, now: Date): MealDraft {

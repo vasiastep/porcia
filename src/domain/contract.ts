@@ -60,6 +60,28 @@ export type DishView = {
   ingredients: IngredientView[]
 }
 
+export type RecipeView = {
+  id: Id
+  version: number
+  name: string
+  /** `product` is `null` when it was deleted in another tab while the recipe was being saved. */
+  items: Array<{ productId: Id; grams: number; product: ProductOption | null }>
+}
+
+/** A new cooking with the current products. `missing` names the products that no longer exist. */
+export type DishDraftView = {
+  name: string
+  lines: Array<{ product: ProductOption; grams: number; changedFromKcal: number | null }>
+  missing: string[]
+}
+export type MealCopyView = {
+  eatenAt: string
+  mealType: MealType
+  lines: Array<{ source: SourceOption; grams: number } | { source: null; name: string; total: Nutrition }>
+  /** Dishes that are finished and sources that were deleted. */
+  skipped: string[]
+}
+
 export type DayMeal = {
   id: Id
   eatenAt: string

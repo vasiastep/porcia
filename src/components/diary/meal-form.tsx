@@ -16,7 +16,7 @@ import { NutritionGrid } from '@/components/nutrition-values'
 import { applyChangedSources, changeLine, removeLine } from '@/components/sources/source-line'
 import { SourcePicker } from '@/components/sources/source-picker'
 import { Button } from '@/components/ui/button'
-import type { DishOption, MealView } from '@/domain/contract'
+import type { DishOption, MealCopyView, MealView } from '@/domain/contract'
 import { formatDate, localDate } from '@/domain/dates'
 import { MEAL_TYPE_NAMES } from '@/domain/text'
 import { MEAL_TYPES } from '@/domain/types'
@@ -25,6 +25,7 @@ import { diaryHref } from './links'
 import {
   addSource,
   changeDate,
+  copiedMealDraft,
   draftNutrition,
   eatenBeforeCooking,
   mealDifferences,
@@ -40,21 +41,22 @@ import { OneOffForm } from './one-off-form'
 import { PortionCard } from './portion-card'
 
 /** The current time and the id of a new meal come from the device, so the form waits for hydration. */
-export function NewMeal({ date, dish }: { date: string | null; dish: DishOption | null }) {
+export function NewMeal({ date, dish, copy }: { date: string | null; dish: DishOption | null; copy: MealCopyView | null }) {
   const create = () => {
+    if (copy) return copiedMealDraft(copy, date, new Date())
     const draft = newMealDraft(date, new Date())
     return dish ? addSource(draft, dish).draft : draft
   }
-  return useHydrated() ? <MealForm meal={null} create={create} /> : null
+  return useHydrated() ? <MealForm meal={null} create={create} skipped={copy?.skipped} /> : null
 }
 
 export function EditMeal({ meal }: { meal: MealView }) {
   return useHydrated() ? <MealForm meal={meal} create={() => mealDraft(meal)} /> : null
 }
 
-type Props = { meal: MealView | null; create: () => MealDraft; children?: React.ReactNode }
+type Props = { meal: MealView | null; create: () => MealDraft; skipped?: string[] }
 
-export function MealForm({ meal, create, children }: Props) {
+function MealForm({ meal, create, skipped = [] }: Props) {
   const router = useRouter()
   const today = useToday()
   const [draft, setDraft] = useState(create)
@@ -116,7 +118,6 @@ export function MealForm({ meal, create, children }: Props) {
     <>
       <UnsavedGuard dirty={draft !== initial && !save.done} />
       <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-4">
-        {children}
         {changedElsewhere && (
           <ConflictPanel
             title="Прийом їжі змінився в іншому місці"
@@ -181,6 +182,16 @@ export function MealForm({ meal, create, children }: Props) {
             «{line.name}» приготовано {formatDate(line.preparedOn!, today)}, пізніше за дату прийому їжі. Перевірте дати.
           </p>
         ))}
+        {skipped.length > 0 && (
+          <section aria-label="Пропущені страви" className="flex flex-col gap-3 rounded-xl border border-chart-3 bg-card p-4">
+            <p>
+              Не скопійовано, бо цього вже немає в наявності: <strong className="font-semibold">{skipped.join(', ')}</strong>
+            </p>
+            <Button type="button" variant="outline" onClick={() => setPicking(true)}>
+              Вибрати заміну
+            </Button>
+          </section>
+        )}
         {draft.lines.length > 0 && (
           <ul aria-label="Порції" className="flex flex-col gap-3">
             {draft.lines.map((line, index) => (
