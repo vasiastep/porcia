@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Failure } from '@/domain/contract'
 
 const TIMEOUT_MS = 25_000
@@ -13,12 +13,20 @@ const UNCONFIRMED: Failure = {
 /**
  * Sends one request at a time. When the answer is lost the draft stays in the form,
  * and the server compares the repeated request with what it already stored.
+ * An answer that comes after the form was left is ignored: the owner is already doing something else.
  */
 export function useSave() {
   const [pending, setPending] = useState(false)
   const [done, setDone] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
   const busy = useRef(false)
+  const open = useRef(true)
+  useEffect(() => {
+    open.current = true
+    return () => {
+      open.current = false
+    }
+  }, [])
 
   async function run<R extends { ok: true }>(call: () => Promise<R | Failure>): Promise<R | Failure | null> {
     if (busy.current) return null
@@ -31,6 +39,7 @@ export function useSave() {
     })
     const result = await Promise.race([call(), timeout]).catch(() => UNCONFIRMED)
     clearTimeout(timer)
+    if (!open.current) return null
     busy.current = false
     setPending(false)
     if (result.ok) setDone(true)

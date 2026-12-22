@@ -1,6 +1,6 @@
 import type { Difference } from '@/components/forms/conflict-panel'
 import { numberOrNaN, type Parsed } from '@/components/products/product-draft'
-import { refreshLine, sourceLine, type SourceLine } from '@/components/sources/source-line'
+import { asNewLine, matchStored, refreshLine, sourceLine, type SourceLine } from '@/components/sources/source-line'
 import type { DishDraftView, DishView, ProductOption } from '@/domain/contract'
 import { formatDate, localDate } from '@/domain/dates'
 import { formatTenths, parseDecimal, tidyGrams, toDecimalInput } from '@/domain/numbers'
@@ -113,22 +113,29 @@ export function parseDish(draft: DishDraft, today: string, wasWeighed: boolean):
   return { ok: true, input: result.data }
 }
 
+/** An ingredient that is not stored any more. */
+function keptLine(line: SourceLine): SourceLine[] | null {
+  const kept = line.existingLineId === null ? line : asNewLine(line)
+  return kept && [kept]
+}
+
 /** Keeps what was entered and moves it to the version that is stored now. */
 export function rebaseDish(draft: DishDraft, dish: DishView): DishDraft {
   const now = dishDraft(dish)
-  const stored = new Map(now.lines.map((line) => [line.key, line]))
+  const matched = matchStored(draft.lines, now.lines, draft.openedLineIds)
   const kept = draft.lines.flatMap((line) => {
-    if (line.existingLineId === null) return [line]
-    const current = stored.get(line.existingLineId)
-    if (!current) return []
+    const current = matched.get(line.key)
+    if (!current) return keptLine(line) ?? []
     return [{ ...current, grams: line.grams, ...(line.refreshed ? refreshLine(current) : {}) }]
   })
-  const addedElsewhere = now.lines.filter(({ key }) => !draft.openedLineIds.includes(key))
+  const taken = new Set([...matched.values()].map(({ key }) => key))
+  const addedElsewhere = now.lines.filter(({ key }) => !taken.has(key) && !draft.openedLineIds.includes(key))
   return { ...draft, version: dish.version, lines: [...kept, ...addedElsewhere], openedLineIds: now.openedLineIds }
 }
 
 export function dishDifferences(draft: DishDraft, dish: DishView): Difference[] {
   const saved = dishDraft(dish)
+  const matched = matchStored(draft.lines, saved.lines, draft.openedLineIds)
   const amount = (line: SourceLine) => `${line.grams || '—'} г, ${formatTenths(line.per100.kcal)} ккал на 100 г`
   const rows: Difference[] = [
     { label: 'Назва', saved: saved.name, mine: draft.name || '—' },
@@ -136,11 +143,12 @@ export function dishDifferences(draft: DishDraft, dish: DishView): Difference[] 
     { label: 'Готова вага, г', saved: saved.cookedWeightG || '—', mine: draft.cookedWeightG || '—' },
   ]
   for (const line of saved.lines) {
-    const mine = draft.lines.find(({ existingLineId }) => existingLineId === line.key)
+    const mine = draft.lines.find(({ key }) => matched.get(key) === line)
     rows.push({ label: line.name, saved: amount(line), mine: mine ? amount(mine) : 'немає' })
   }
   for (const line of draft.lines) {
-    if (!saved.lines.some(({ key }) => key === line.existingLineId)) rows.push({ label: line.name, saved: 'немає', mine: amount(line) })
+    if (matched.has(line.key)) continue
+    rows.push({ label: line.name, saved: 'немає', mine: keptLine(line) ? amount(line) : `${amount(line)}, буде прибрано` })
   }
   return rows.filter((row) => row.saved !== row.mine)
 }

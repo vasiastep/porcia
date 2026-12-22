@@ -56,6 +56,10 @@ export function removeLine<L extends { key: string }, D extends WithLines<L>>(dr
 export const unitWeight = ({ current }: SourceLine): number | null =>
   current?.kind === 'product' ? current.unitWeightG : null
 
+/** Pieces are optional, but a wrong number must not leave the old weight without a word. */
+export const piecesError = ({ pieces }: SourceLine): string | null =>
+  pieces.trim() !== '' && parseDecimal(pieces) === null ? 'Введіть число від 0' : null
+
 /** Pieces only fill the weight, which stays the value that is saved. */
 export function piecesToGrams(pieces: string, unitWeightG: number): Partial<SourceLine> {
   const count = parseDecimal(pieces)
@@ -81,6 +85,50 @@ export function refreshLine(line: SourceLine, source: SourceOption | null = line
     cookedWeightG: source.kind === 'dish' ? source.cookedWeightG : null,
     current: source,
     refreshed: line.existingLineId !== null,
+  }
+}
+
+type Stored = { key: string; kind: string; name: string; sourceId?: string }
+
+/**
+ * Finds the stored line of every line in the form. A line that the form added can be stored too, when the answer to the
+ * first attempt was lost. Then it is recognised by its source, and a one-off portion by its name.
+ */
+export function matchStored<L extends Stored & { existingLineId: string | null }>(lines: L[], stored: L[], openedLineIds: string[]): Map<string, L> {
+  const matched = new Map<string, L>()
+  const free = new Map(stored.map((line) => [line.key, line]))
+  const take = (line: L, now: L | undefined) => {
+    if (!now) return
+    matched.set(line.key, now)
+    free.delete(now.key)
+  }
+  for (const line of lines) if (line.existingLineId !== null) take(line, free.get(line.existingLineId))
+  for (const line of lines) {
+    if (matched.has(line.key)) continue
+    take(
+      line,
+      [...free.values()].find(
+        (now) =>
+          !openedLineIds.includes(now.key) &&
+          now.kind === line.kind &&
+          (line.kind === 'oneOff' ? now.name === line.name : now.sourceId === line.sourceId),
+      ),
+    )
+  }
+  return matched
+}
+
+/** A line that was removed elsewhere is added again from its source. Without an available source it cannot stay. */
+export function asNewLine(line: SourceLine): SourceLine | null {
+  const source = line.current
+  if (!source?.per100 || (source.kind === 'dish' && source.status !== 'available')) return null
+  return {
+    ...sourceLine(source, source.per100, null),
+    key: line.key,
+    grams: line.grams,
+    pieces: line.pieces,
+    finish: line.finish,
+    changedFromKcal: canRefresh(line.per100, source.per100) ? line.per100.kcal : null,
   }
 }
 

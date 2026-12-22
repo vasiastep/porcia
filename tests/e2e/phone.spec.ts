@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { APPLE, BREAD, PUMPKIN } from '../support/samples'
 import { day, expect, seed, test } from './support'
 
@@ -41,6 +41,30 @@ for (const width of [320, 390, 430]) {
     await expect(page.getByText('250,5 г')).toBeVisible()
     const stored = await db.collection('dishes').findOne({ _id: dish as never })
     expect(stored!.ingredients[15].grams).toBe(250.5)
+  })
+
+  test(`E06 a field under the keyboard moves above the save button on a ${width} px screen`, async ({ owner: page, db }) => {
+    await page.setViewportSize({ width, height: 844 })
+    const bread = await seed(db).product('Хліб', BREAD)
+    const apple = await seed(db).product('Яблуко', APPLE)
+    const meal = await seed(db).meal(day(-1), '13:00', 'lunch', [{ kind: 'product', ...bread, grams: 40 }, { kind: 'product', ...apple, grams: 150 }])
+    await page.goto(`/diary/${meal}`)
+    const weight = page.getByRole('listitem', { name: 'Яблуко' }).getByLabel('Вага порції, г')
+    const save = page.getByRole('button', { name: 'Записати' })
+    await weight.click()
+    // The keyboard opens after the tap and makes the page smaller.
+    await page.setViewportSize({ width, height: 844 - KEYBOARD })
+    await expect(save).toBeInViewport({ ratio: 1 })
+    const bottom = async (locator: Locator) => {
+      const box = (await locator.boundingBox())!
+      return box.y + box.height
+    }
+    await expect.poll(async () => (await bottom(weight)) <= (await save.boundingBox())!.y).toBe(true)
+    await expect(weight).toBeInViewport({ ratio: 1 })
+    await weight.fill('200')
+    await save.click()
+    await expect(page).toHaveURL(new RegExp(`date=${day(-1)}`))
+    await expect(page.getByText('200 г')).toBeVisible()
   })
 
   test(`E06 no page scrolls sideways on a ${width} px screen`, async ({ owner: page, db, browser }) => {

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { ConflictPanel } from '@/components/forms/conflict-panel'
 import { Field, focusFirstError, NumberField } from '@/components/forms/fields'
+import { FormContent } from '@/components/forms/form-content'
 import { SaveBar } from '@/components/forms/save-bar'
 import { UnsavedGuard } from '@/components/forms/unsaved-guard'
 import { useSave } from '@/components/forms/use-save'
@@ -120,72 +121,74 @@ function DishForm({ dish, create, focusWeight = false, missing = [], start }: Pr
         }}
         noValidate
         className="flex flex-1 flex-col gap-5">
-        {changedElsewhere && (
-          <ConflictPanel
-            title="Страва змінилася в іншому місці"
-            differences={dishDifferences(draft, dish)}
-            onTakeSaved={() => {
-              change(dishDraft(dish))
-              save.setFailure(null)
-            }}
-            onKeepMine={() => {
-              change(rebaseDish(draft, dish))
-              save.setFailure(null)
-            }}
-          />
-        )}
-        {conflict && draft.version === null && (
-          <Link href={`/dishes/${draft.id}`} className="font-semibold text-primary underline">
-            Відкрити збережену страву
-          </Link>
-        )}
-        {draft === initial && start}
-        {missing.length > 0 && (
-          <p className="rounded-xl border border-chart-3 bg-card p-4">
-            Цих продуктів уже немає: <strong className="font-semibold">{missing.join(', ')}</strong>. За потреби додайте заміну.
-          </p>
-        )}
-        <Field
-          id="name"
-          label="Назва"
-          value={draft.name}
-          onChange={(name) => change({ ...draft, name }, 'name')}
-          error={fields.name}
-          autoComplete="off"
-        />
-        <Field
-          id="preparedOn"
-          type="date"
-          label="Дата приготування"
-          max={today ?? undefined}
-          value={draft.preparedOn}
-          onChange={(preparedOn) => change({ ...draft, preparedOn }, 'preparedOn')}
-          error={fields.preparedOn}
-        />
-        {products.list}
-        <section aria-label="Готова вага" className="flex flex-col gap-3">
-          <p className="flex justify-between gap-3">
-            <span>Інгредієнти разом</span>
-            <span className="font-semibold tabular-nums">{formatTenths(ingredientsWeightG)} г</span>
-          </p>
-          <NumberField
-            id="cookedWeightG"
-            label="Вага готової страви, г"
-            hint={wasWeighed ? 'Зважте страву без посуду' : 'Зважте страву без посуду. Поки готується, поле можна лишити порожнім'}
-            value={draft.cookedWeightG}
-            onChange={(cookedWeightG) => change({ ...draft, cookedWeightG }, 'cookedWeightG')}
-            error={fields.cookedWeightG}
-            autoFocus={focusWeight}
-          />
-          {ingredientsWeightG > 0 && (
-            <Button type="button" variant="secondary" className="self-start" onClick={() => change(withIngredientsWeight(draft), 'cookedWeightG')}>
-              Використати вагу інгредієнтів
-            </Button>
+        <FormContent locked={save.pending || save.done}>
+          {changedElsewhere && (
+            <ConflictPanel
+              title="Страва змінилася в іншому місці"
+              differences={dishDifferences(draft, dish)}
+              onTakeSaved={() => {
+                change(dishDraft(dish))
+                save.setFailure(null)
+              }}
+              onKeepMine={() => {
+                change(rebaseDish(draft, dish))
+                save.setFailure(null)
+              }}
+            />
           )}
-        </section>
-        <section aria-label="Поживність страви" className="rounded-xl border bg-card p-4">
-          <DishNutrition total={total} per100={per100} />
-        </section>
+          {conflict && draft.version === null && (
+            <Link href={`/dishes/${draft.id}`} className="font-semibold text-primary underline">
+              Відкрити збережену страву
+            </Link>
+          )}
+          {draft === initial && start}
+          {missing.length > 0 && (
+            <p className="rounded-xl border border-chart-3 bg-card p-4">
+              Цих продуктів уже немає: <strong className="font-semibold">{missing.join(', ')}</strong>. За потреби додайте заміну.
+            </p>
+          )}
+          <Field
+            id="name"
+            label="Назва"
+            value={draft.name}
+            onChange={(name) => change({ ...draft, name }, 'name')}
+            error={fields.name}
+            autoComplete="off"
+          />
+          <Field
+            id="preparedOn"
+            type="date"
+            label="Дата приготування"
+            max={today ?? undefined}
+            value={draft.preparedOn}
+            onChange={(preparedOn) => change({ ...draft, preparedOn }, 'preparedOn')}
+            error={fields.preparedOn}
+          />
+          {products.list}
+          <section aria-label="Готова вага" className="flex flex-col gap-3">
+            <p className="flex justify-between gap-3">
+              <span>Інгредієнти разом</span>
+              <span className="font-semibold tabular-nums">{formatTenths(ingredientsWeightG)} г</span>
+            </p>
+            <NumberField
+              id="cookedWeightG"
+              label="Вага готової страви, г"
+              hint={wasWeighed ? 'Зважте страву без посуду' : 'Зважте страву без посуду. Поки готується, поле можна лишити порожнім'}
+              value={draft.cookedWeightG}
+              onChange={(cookedWeightG) => change({ ...draft, cookedWeightG }, 'cookedWeightG')}
+              error={fields.cookedWeightG}
+              autoFocus={focusWeight}
+            />
+            {ingredientsWeightG > 0 && (
+              <Button type="button" variant="secondary" className="self-start" onClick={() => change(withIngredientsWeight(draft), 'cookedWeightG')}>
+                Використати вагу інгредієнтів
+              </Button>
+            )}
+          </section>
+          <section aria-label="Поживність страви" className="rounded-xl border bg-card p-4">
+            <DishNutrition total={total} per100={per100} />
+          </section>
+        </FormContent>
         <SaveBar
           label={draft.cookedWeightG.trim() === '' && !wasWeighed ? 'Зберегти, зважу пізніше' : 'Зберегти'}
           pending={save.pending || refreshing}

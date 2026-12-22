@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ArrowLeftIcon, PlusIcon, UtensilsIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { OneOffForm } from '@/components/diary/one-off-form'
+import { useAskInPanel } from '@/components/forms/discard'
 import { FullScreenPanel } from '@/components/forms/full-screen-panel'
 import { ProductForm } from '@/components/products/product-form'
 import { Button } from '@/components/ui/button'
@@ -51,6 +52,7 @@ function PickerContent({ context, onPick, onOneOff, close }: ContentProps) {
   const [mode, setMode] = useState<'search' | 'product' | 'oneOff'>('search')
   const [text, setText] = useState('')
   const [kind, setKind] = useState<SearchKind>(context === 'ingredient' ? 'product' : context === 'copyDish' ? 'dish' : 'all')
+  const askInPanel = useAskInPanel()
   const query = text.trim()
   const search = useSourceSearch(context, kind, query)
   const repeated = repeatedDishes(search.items.filter((item) => item.kind === 'dish'))
@@ -62,7 +64,7 @@ function PickerContent({ context, onPick, onOneOff, close }: ContentProps) {
   if (mode !== 'search') {
     return (
       <>
-        <Button type="button" variant="ghost" className="mb-3 -ml-2 self-start" onClick={() => setMode('search')}>
+        <Button type="button" variant="ghost" className="mb-3 -ml-2 self-start" onClick={() => askInPanel(() => setMode('search'))}>
           <ArrowLeftIcon /> До пошуку
         </Button>
         {mode === 'product' ? (

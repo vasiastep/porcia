@@ -86,6 +86,14 @@
   input, select, textarea {
     scroll-margin-block: 5rem 9rem;
   }
+  /* The native look on the iPhone ignores `box-sizing`, so these fields would leave the screen. */
+  input[type='date'], input[type='time'] {
+    -webkit-appearance: none;
+    appearance: none;
+    &::-webkit-date-and-time-value {
+      text-align: left;
+    }
+  }
 }
 
 @utility safe-bottom {

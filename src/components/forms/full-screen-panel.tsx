@@ -3,6 +3,7 @@
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { usePanelGuard } from './discard'
 
 type Props = {
   title: string
@@ -15,8 +16,9 @@ type Props = {
 
 /** Covers the whole phone screen, so the keyboard never hides the fields at the top. */
 export function FullScreenPanel({ title, open, onOpenChange, onClosed, children }: Props) {
+  const { ask, guard } = usePanelGuard()
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+    <DialogPrimitive.Root open={open} onOpenChange={(next) => (next ? onOpenChange(true) : ask(() => onOpenChange(false)))}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/40" />
         <DialogPrimitive.Content
@@ -41,7 +43,7 @@ export function FullScreenPanel({ title, open, onOpenChange, onClosed, children 
               </Button>
             </DialogPrimitive.Close>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4">{children}</div>
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4">{guard(children)}</div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

@@ -25,11 +25,12 @@ export function DishActions({ dish }: { dish: DishView }) {
     return result?.ok === true
   }
 
+  // The form takes the place of the card in the history, so one step back always leads to the list.
   return (
     <div className="flex flex-col gap-2">
       {status === 'cooking' && (
         <Button asChild size="lg">
-          <Link href={`/dishes/${id}?edit=weight`}>Внести готову вагу</Link>
+          <Link href={`/dishes/${id}?edit=weight`} replace>Внести готову вагу</Link>
         </Button>
       )}
       {status === 'available' && (
@@ -61,7 +62,7 @@ export function DishActions({ dish }: { dish: DishView }) {
           Зберегти як рецепт
         </Button>
         <Button asChild variant="outline" className="px-2 text-sm">
-          <Link href={`/dishes/${id}?edit=1`}>Редагувати</Link>
+          <Link href={`/dishes/${id}?edit=1`} replace>Редагувати</Link>
         </Button>
         {status === 'available' && (
           <Button variant="outline" className="px-2 text-sm" disabled={pending} onClick={() => void apply(() => finishDish(edit), 'Страва закінчилася')}>

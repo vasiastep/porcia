@@ -4,7 +4,7 @@ import type { DishStatus } from '@/domain/types'
 import { requireOwner } from '@/server/auth/guard'
 import { connectDb } from '@/server/db/connect'
 import { Dish, type DishDoc } from '@/server/db/models'
-import { loadProducts, toDishOption, toProductOption } from '@/server/repositories/sources'
+import { lastUses, loadProducts, toDishOption, toProductOption } from '@/server/repositories/sources'
 import { idSchema } from '@/validation/records'
 import { nameFilter } from './filters'
 
@@ -43,5 +43,7 @@ export async function getDishOption(id: string): Promise<DishOption | null> {
   if (!idSchema.safeParse(id).success) return null
   await connectDb()
   const doc = await Dish.findById(id).lean<DishDoc>()
-  return doc && toDishOption(doc)
+  if (!doc) return null
+  const last = await lastUses('dish', [id])
+  return toDishOption(doc, last.get(id)?.grams ?? null)
 }

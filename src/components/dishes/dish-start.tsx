@@ -1,10 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { FullScreenPanel } from '@/components/forms/full-screen-panel'
 import { SourcePicker } from '@/components/sources/source-picker'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { plural } from '@/domain/text'
 
 export type RecipeChoice = { id: string; name: string; products: number }
@@ -13,6 +14,9 @@ export type RecipeChoice = { id: string; name: string; products: number }
 export function DishStartChoice({ recipes }: { recipes: RecipeChoice[] }) {
   const router = useRouter()
   const [panel, setPanel] = useState<'recipe' | 'dish' | null>(null)
+  // The copy replaces the form, so nothing can be entered until it opens.
+  const [opening, startOpening] = useTransition()
+  const start = (query: string) => startOpening(() => router.replace(`/dishes/new?${query}`))
   const close = (open: boolean) => !open && setPanel(null)
   return (
     <>
@@ -28,7 +32,7 @@ export function DishStartChoice({ recipes }: { recipes: RecipeChoice[] }) {
         context="copyDish"
         open={panel === 'dish'}
         onOpenChange={close}
-        onPick={(source) => router.replace(`/dishes/new?from=${source.id}`)}
+        onPick={(source) => start(`from=${source.id}`)}
       />
       <FullScreenPanel title="Вибрати рецепт" open={panel === 'recipe'} onOpenChange={close}>
         <ul aria-label="Рецепти" className="divide-y rounded-xl border bg-card">
@@ -39,7 +43,7 @@ export function DishStartChoice({ recipes }: { recipes: RecipeChoice[] }) {
                 className="w-full px-4 py-3 text-left"
                 onClick={() => {
                   setPanel(null)
-                  router.replace(`/dishes/new?recipe=${id}`)
+                  start(`recipe=${id}`)
                 }}
               >
                 <span className="block font-medium wrap-anywhere">{name}</span>
@@ -48,6 +52,13 @@ export function DishStartChoice({ recipes }: { recipes: RecipeChoice[] }) {
             </li>
           ))}
         </ul>
+      </FullScreenPanel>
+      <FullScreenPanel title="Нова страва" open={opening} onOpenChange={() => {}}>
+        <div role="status" className="flex flex-col gap-3">
+          <p>Копіюю склад…</p>
+          <Skeleton className="h-14" />
+          <Skeleton className="h-14" />
+        </div>
       </FullScreenPanel>
     </>
   )

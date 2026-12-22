@@ -9,10 +9,22 @@ export function SearchBox({ label }: { label: string }) {
   const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
-  const [text, setText] = useState(params.get('q') ?? '')
+  const query = params.get('q') ?? ''
+  const [text, setText] = useState(query)
+  const [shown, setShown] = useState(query)
+  /** Queries that this field put into the address and that have not come back yet. */
+  const [sent, setSent] = useState<string[]>([])
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   useEffect(() => () => clearTimeout(timer.current), [])
+
+  if (query !== shown) {
+    // A link such as «Очистити пошук» changed the address, so the field follows it.
+    const own = sent.lastIndexOf(query)
+    setShown(query)
+    setSent(own < 0 ? [] : sent.slice(own + 1))
+    if (own < 0) setText(query)
+  }
 
   function change(value: string) {
     setText(value)
@@ -21,6 +33,7 @@ export function SearchBox({ label }: { label: string }) {
       const next = new URLSearchParams(params)
       if (value.trim()) next.set('q', value)
       else next.delete('q')
+      setSent((queries) => [...queries, next.get('q') ?? ''])
       router.replace(`${pathname}?${next}`, { scroll: false })
     }, 250)
   }

@@ -2,17 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { goBack } from '@/components/layout/history'
+import { DiscardDialog, useReportDirty } from './discard'
 
 /**
  * Asks before links, the back button and the back gesture leave a changed form.
@@ -22,6 +13,7 @@ export function UnsavedGuard({ dirty }: { dirty: boolean }) {
   const router = useRouter()
   const [leave, setLeave] = useState<(() => void) | null>(null)
   const leaving = useRef(false)
+  useReportDirty(dirty)
 
   useEffect(() => {
     if (!dirty) return
@@ -31,6 +23,8 @@ export function UnsavedGuard({ dirty }: { dirty: boolean }) {
       setLeave(() => next)
     }
     const onClick = (event: MouseEvent) => {
+      // With a form in a panel over a changed page two guards are active, and only one of them asks.
+      if (event.defaultPrevented) return
       if (leaving.current || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return
       if (!(event.target instanceof Element)) return
       const back = event.target.closest<HTMLElement>('[data-back]')
@@ -42,7 +36,7 @@ export function UnsavedGuard({ dirty }: { dirty: boolean }) {
       if (!leaving.current) event.preventDefault()
     }
     const onNavigate = (event: NavigateEvent) => {
-      if (leaving.current || event.navigationType !== 'traverse' || !event.cancelable) return
+      if (leaving.current || event.navigationType !== 'traverse' || !event.cancelable || event.defaultPrevented) return
       const target = new URL(event.destination.url)
       event.preventDefault()
       // WebKit moves its history pointer even when the step is stopped, so repeating the step would go too far.
@@ -61,25 +55,14 @@ export function UnsavedGuard({ dirty }: { dirty: boolean }) {
   }, [dirty, router])
 
   return (
-    <AlertDialog open={leave !== null} onOpenChange={(open) => !open && setLeave(null)}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Відкинути зміни?</AlertDialogTitle>
-          <AlertDialogDescription>Введені дані ще не записано.</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Продовжити редагування</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            onClick={() => {
-              leaving.current = true
-              leave?.()
-            }}
-          >
-            Відкинути зміни
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <DiscardDialog
+      open={leave !== null}
+      onKeep={() => setLeave(null)}
+      onDiscard={() => {
+        leaving.current = true
+        setLeave(null)
+        leave?.()
+      }}
+    />
   )
 }

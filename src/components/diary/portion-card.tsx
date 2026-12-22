@@ -35,7 +35,7 @@ export function PortionCard({ line, index, fields, onChange, onRemove, onEditOne
         <p className="font-semibold whitespace-nowrap tabular-nums">
           {nutrition ? `${formatKcal(nutrition.kcal)} ккал` : '—'}
         </p>
-        <Button type="button" variant="ghost" size="icon" className="-mt-2 -mr-2" aria-label={`Прибрати «${line.name}»`} onClick={onRemove}>
+        <Button type="button" variant="ghost" size="icon" className="-my-2.5 -mr-2" aria-label={`Прибрати «${line.name}»`} onClick={onRemove}>
           <XIcon />
         </Button>
       </div>
@@ -83,6 +83,7 @@ function SourceFields({ line, path, fields, onChange }: { line: SourceLine; path
             label="Штук"
             value={line.pieces}
             onChange={(pieces) => onChange(piecesToGrams(pieces, unit))}
+            error={fields[`${path}.pieces`]}
           />
         )}
       </div>

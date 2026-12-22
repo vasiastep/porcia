@@ -1,8 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { unstable_rethrow, usePathname } from 'next/navigation'
 import { AppleIcon, BookOpenIcon, ChartColumnIcon, CircleUserRoundIcon, CookingPotIcon, LogOutIcon } from 'lucide-react'
+import { toast } from 'sonner'
 import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -64,6 +65,16 @@ export function AppNav() {
   )
 }
 
+async function signOut() {
+  try {
+    await logout()
+  } catch (error) {
+    // A successful logout also rejects, with the redirect to the login page.
+    unstable_rethrow(error)
+    toast.error('Не вдалося вийти. Перевірте зв’язок і повторіть')
+  }
+}
+
 function AccountMenu() {
   return (
     <DropdownMenu>
@@ -73,7 +84,7 @@ function AccountMenu() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
-        <DropdownMenuItem className="min-h-11 text-base" onSelect={() => void logout()}>
+        <DropdownMenuItem className="min-h-11 text-base" onSelect={() => void signOut()}>
           <LogOutIcon /> Вийти
         </DropdownMenuItem>
       </DropdownMenuContent>

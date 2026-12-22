@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { useProductLines } from '@/components/dishes/product-lines'
 import { ConflictPanel } from '@/components/forms/conflict-panel'
 import { Field, focusFirstError } from '@/components/forms/fields'
+import { FormContent } from '@/components/forms/form-content'
 import { SaveBar } from '@/components/forms/save-bar'
 import { UnsavedGuard } from '@/components/forms/unsaved-guard'
 import { useSave } from '@/components/forms/use-save'
@@ -65,27 +66,34 @@ function RecipeForm({ recipe }: { recipe: RecipeView | null }) {
     <>
       <UnsavedGuard dirty={draft !== initial && !save.done} />
       <form onSubmit={submit} noValidate className="flex flex-1 flex-col gap-5">
-        {recipe && (
-          <Button asChild size="lg" variant="outline" className="border-primary text-primary">
-            <Link href={`/dishes/new?recipe=${recipe.id}`}>Приготувати</Link>
-          </Button>
-        )}
-        {conflict && (
-          <ConflictPanel
-            title="Рецепт змінився в іншому місці"
-            differences={recipeDifferences(draft, recipe)}
-            onTakeSaved={() => {
-              change(recipeDraft(recipe))
-              save.setFailure(null)
-            }}
-            onKeepMine={() => {
-              change({ ...draft, version: recipe.version })
-              save.setFailure(null)
-            }}
-          />
-        )}
-        <Field id="name" label="Назва" value={draft.name} onChange={(name) => change({ ...draft, name })} error={fields.name} autoComplete="off" />
-        {products.list}
+        <FormContent locked={save.pending || save.done}>
+          {recipe && (
+            <Button asChild size="lg" variant="outline" className="border-primary text-primary">
+              <Link href={`/dishes/new?recipe=${recipe.id}`}>Приготувати</Link>
+            </Button>
+          )}
+          {conflict && (
+            <ConflictPanel
+              title="Рецепт змінився в іншому місці"
+              differences={recipeDifferences(draft, recipe)}
+              onTakeSaved={() => {
+                change(recipeDraft(recipe))
+                save.setFailure(null)
+              }}
+              onKeepMine={() => {
+                change({ ...draft, version: recipe.version })
+                save.setFailure(null)
+              }}
+            />
+          )}
+          {save.failure?.code === 'VERSION_CONFLICT' && draft.version === null && (
+            <Link href={`/recipes/${draft.id}`} className="font-semibold text-primary underline">
+              Відкрити збережений рецепт
+            </Link>
+          )}
+          <Field id="name" label="Назва" value={draft.name} onChange={(name) => change({ ...draft, name })} error={fields.name} autoComplete="off" />
+          {products.list}
+        </FormContent>
         <SaveBar label="Зберегти рецепт" pending={save.pending || refreshing} done={save.done} failure={save.failure} list={LIST} />
       </form>
       {products.panel}

@@ -1,6 +1,7 @@
 import type { Difference } from '@/components/forms/conflict-panel'
 import { numberOrNaN, parseNutrition, type NutritionDraft, type Parsed } from '@/components/products/product-draft'
-import { refreshLine, sourceLine, type SourceLine } from '@/components/sources/source-line'
+import { asNewLine, matchStored, piecesError, refreshLine, sourceLine, type SourceLine } from '@/components/sources/source-line'
+import { macrosText } from '@/components/nutrition-values'
 import type { MealCopyView, MealLineView, MealView, SourceOption } from '@/domain/contract'
 import { formatDate, localDate, localTime } from '@/domain/dates'
 import { formatTenths, parseDecimal, toDecimalInput } from '@/domain/numbers'
@@ -152,6 +153,8 @@ export function parseMeal(draft: MealDraft, today: string): Parsed<MealInput> {
   const fields = result.success ? {} : fieldErrors(result.error)
   if (!fields.eatenOn && eatenOn > today) fields.eatenOn = FUTURE_DATE
   lines.forEach((line, index) => {
+    const pieces = line.kind === 'oneOff' ? null : piecesError(line)
+    if (pieces) fields[`portions.${index}.pieces`] = pieces
     const grams = line.kind === 'dish' ? parseDecimal(line.grams) : null
     if (line.kind === 'dish' && grams !== null && line.cookedWeightG !== null && grams > line.cookedWeightG) {
       fields[`portions.${index}.grams`] = `Порція більша за готову вагу ${formatTenths(line.cookedWeightG)} г`
@@ -170,18 +173,29 @@ export function parseOneOff(name: string, total: NutritionDraft): Parsed<{ name:
   return { ok: true, input: { name: portion.name, total: portion.total } }
 }
 
+/** A line that is not stored any more. */
+function keptLine(line: DraftLine): DraftLine[] | null {
+  if (line.existingLineId === null) return [line]
+  if (line.kind === 'oneOff') return [{ ...line, existingLineId: null }]
+  const added = asNewLine(line)
+  return added && [added]
+}
+
 /** Keeps what was entered and moves it to the version that is stored now. */
 export function rebaseMeal(draft: MealDraft, meal: MealView): MealDraft {
-  const stored = new Map(mealDraft(meal).lines.map((line) => [line.key, line]))
+  const stored = mealDraft(meal).lines
+  const matched = matchStored(draft.lines, stored, draft.openedLineIds)
   const kept = draft.lines.flatMap((line): DraftLine[] => {
-    if (line.existingLineId === null) return [line]
-    const now = stored.get(line.existingLineId)
-    if (!now) return []
-    if (line.kind === 'oneOff' || now.kind === 'oneOff') return [line]
-    const mine = { ...now, grams: line.grams, pieces: line.pieces, finish: line.finish }
+    const now = matched.get(line.key)
+    if (!now) return keptLine(line) ?? []
+    if (line.kind === 'oneOff' || now.kind === 'oneOff') return [{ ...line, key: now.key, existingLineId: now.key } as DraftLine]
+    // The mark of a dish that is already finished has no checkbox, so it could never be removed.
+    const finish = line.finish && now.current?.kind === 'dish' && now.current.status === 'available'
+    const mine = { ...now, grams: line.grams, pieces: line.pieces, finish }
     return [line.refreshed ? { ...mine, ...refreshLine(now) } : mine]
   })
-  const addedElsewhere = [...stored.values()].filter(({ key }) => !draft.openedLineIds.includes(key))
+  const taken = new Set([...matched.values()].map(({ key }) => key))
+  const addedElsewhere = stored.filter(({ key }) => !taken.has(key) && !draft.openedLineIds.includes(key))
   return {
     ...draft,
     version: meal.version,
@@ -192,8 +206,11 @@ export function rebaseMeal(draft: MealDraft, meal: MealView): MealDraft {
 
 export function mealDifferences(draft: MealDraft, meal: MealView): Difference[] {
   const amount = (line: DraftLine) =>
-    line.kind === 'oneOff' ? `${formatTenths(line.total.kcal)} ккал` : `${line.grams || '—'} г, ${formatTenths(line.per100.kcal)} ккал на 100 г`
+    line.kind === 'oneOff'
+      ? `${line.name}, ${formatTenths(line.total.kcal)} ккал, ${macrosText(line.total)}`
+      : `${line.grams || '—'} г, ${formatTenths(line.per100.kcal)} ккал на 100 г`
   const saved = mealDraft(meal)
+  const matched = matchStored(draft.lines, saved.lines, draft.openedLineIds)
   const rows: Difference[] = [
     { label: 'Дата', saved: formatDate(saved.eatenOn, null), mine: draft.eatenOn ? formatDate(draft.eatenOn, null) : '—' },
     { label: 'Час', saved: saved.eatenAt, mine: draft.eatenAt || '—' },
@@ -204,12 +221,12 @@ export function mealDifferences(draft: MealDraft, meal: MealView): Difference[] 
     },
   ]
   for (const line of saved.lines) {
-    const mine = draft.lines.find(({ existingLineId }) => existingLineId === line.key)
+    const mine = draft.lines.find(({ key }) => matched.get(key) === line)
     rows.push({ label: line.name, saved: amount(line), mine: mine ? amount(mine) : 'немає' })
   }
   for (const line of draft.lines) {
-    const missing = line.existingLineId === null || !saved.lines.some(({ key }) => key === line.existingLineId)
-    if (missing) rows.push({ label: line.name, saved: 'немає', mine: amount(line) })
+    if (matched.has(line.key)) continue
+    rows.push({ label: line.name, saved: 'немає', mine: keptLine(line) ? amount(line) : `${amount(line)}, буде прибрано` })
   }
   return rows.filter((row) => row.saved !== row.mine)
 }
