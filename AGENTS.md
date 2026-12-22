@@ -30,9 +30,10 @@ The documents are the source of truth. If a task conflicts with them, or they do
 
 **Domain**
 - Only a saved `Meal` changes the day's totals. Creating or finishing a `Dish` never records consumption.
-- History is a snapshot. Dishes and meals keep their own `per100` values. Editing a product, recipe or dish never recalculates saved records. Changing the grams of an existing line uses the values stored in that line.
+- History is a snapshot. Dishes and meals keep their own `per100` values. Editing a product or recipe never recalculates saved records. Editing a dish updates its recorded portions only when the owner explicitly chooses it, see [docs/adr/0002-dish-corrections.md](docs/adr/0002-dish-corrections.md). Changing the grams of an existing line uses the values stored in that line.
 - Per-100 g values of a dish divide by `cookedWeightG`, never by the sum of ingredient weights.
-- Availability is set by the owner (`available` or `finished`). Do not track remaining grams.
+- A dish saved without `cookedWeightG` is `cooking` and cannot be a portion source. Entering the weight makes it `available`, and it never goes back to `cooking`. Only a `cooking` dish can be deleted.
+- Availability is set by the owner (`available` or `finished`). A `finished` dish cannot be added as a new portion. Do not track remaining grams.
 - Names are not unique. Identify dishes by id and show the preparation date.
 
 **Calculations and dates**
@@ -43,7 +44,7 @@ The documents are the source of truth. If a task conflicts with them, or they do
 **Data and access**
 - Use Mongoose only, in the Node.js runtime. No separate `MongoClient`, no Edge Runtime.
 - Edit with a conditional write on `{_id, version}` plus `$inc: {version: 1}`. No unconditional `save()`, no blind `upsert`, no `__v`.
-- "Остання порція" writes the meal and the dishes in one transaction, which needs a replica set. Pass the same session to every query and run them one after another. Never fall back to separate writes.
+- "Остання порція" writes the meal and the dishes in one transaction, and "Оновити записані порції" writes the dish and its meals in one. Both need a replica set. Pass the same session to every query and run them one after another. Never fall back to separate writes.
 - Every private read function and Server Action checks the session itself, next to the data access. A check in a layout is not enough.
 
 **Out of scope for version 1:** registration, roles, `userId` fields, OAuth, password reset by email, offline mode, service worker, push notifications, a separate API server, client-side global state, deleting products or recipes.
