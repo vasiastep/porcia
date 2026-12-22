@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
+import { InstallHint } from '@/components/layout/install-hint'
 import { LoginForm } from '@/components/layout/login-form'
 import { hasOwnerSession } from '@/server/auth/guard'
 
@@ -14,6 +15,7 @@ export default async function LoginPage() {
         <p className="mt-1 text-muted-foreground">Щоденник харчування</p>
       </div>
       <LoginForm />
+      <InstallHint />
     </main>
   )
 }

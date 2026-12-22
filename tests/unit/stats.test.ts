@@ -22,11 +22,11 @@ describe('statistics page', () => {
     }
   })
 
-  it('long periods have at most seven labels and the last day always has one', () => {
+  it('a week has seven labels, a longer period at most five, and the last day always has one', () => {
     for (const total of [1, 7, 30, 31, 366]) {
       const labels = Array.from({ length: total }, (_, index) => hasLabel(index, total))
       expect(labels.at(-1)).toBe(true)
-      expect(labels.filter(Boolean).length).toBeLessThanOrEqual(7)
+      expect(labels.filter(Boolean).length).toBeLessThanOrEqual(total <= 7 ? 7 : 5)
     }
   })
 })

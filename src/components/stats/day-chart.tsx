@@ -57,7 +57,7 @@ export function DayChart({ days, nutrient, average, today }: Props) {
             ))}
           </div>
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 pr-2">
           <div className="relative h-44">
             {marks.map((mark) => (
               <span key={mark} className="absolute inset-x-0 border-t" style={{ bottom: share(mark) }} />

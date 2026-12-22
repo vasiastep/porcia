@@ -8,7 +8,8 @@ export function axisMarks(highest: number): number[] {
   return Array.from({ length: count + 1 }, (_, index) => index * step)
 }
 
-/** At most `limit` evenly spaced labels, counted back from the last day. */
-export function hasLabel(index: number, total: number, limit = 7): boolean {
+/** A week has all labels, a longer period at most five. They are counted back from the last day. */
+export function hasLabel(index: number, total: number): boolean {
+  const limit = total <= 7 ? 7 : 5
   return (total - 1 - index) % Math.ceil(total / limit) === 0
 }

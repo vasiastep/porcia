@@ -32,14 +32,14 @@ export function PortionCard({ line, index, fields, onChange, onRemove, onEditOne
           {line.kind === 'dish' && <DishFacts line={line} />}
           {line.kind === 'oneOff' && <p className="text-sm text-muted-foreground">разова</p>}
         </div>
-        <p className="pt-0.5 text-right">
-          <span className="font-semibold tabular-nums">{nutrition ? `${formatKcal(nutrition.kcal)} ккал` : '—'}</span>
-          {nutrition && <span className="block text-xs text-muted-foreground">{macrosText(nutrition)}</span>}
+        <p className="font-semibold whitespace-nowrap tabular-nums">
+          {nutrition ? `${formatKcal(nutrition.kcal)} ккал` : '—'}
         </p>
         <Button type="button" variant="ghost" size="icon" className="-mt-2 -mr-2" aria-label={`Прибрати «${line.name}»`} onClick={onRemove}>
           <XIcon />
         </Button>
       </div>
+      {nutrition && <p className="-mt-2 text-sm text-muted-foreground">{macrosText(nutrition)}</p>}
       {line.kind === 'oneOff' ? (
         <Button type="button" variant="outline" onClick={onEditOneOff}>
           Змінити назву або поживність

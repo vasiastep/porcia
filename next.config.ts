@@ -2,6 +2,9 @@ import type { NextConfig } from 'next'
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // `next dev` would add its own sections to AGENTS.md, which the owner maintains.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   async headers() {
     return [
       {
