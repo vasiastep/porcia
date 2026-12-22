@@ -13,7 +13,7 @@
 3. Запропонована політика для нового пароля — 15–128 символів, дозволити пропуски та вставлення з менеджера паролів. Перевірити збіг двох введень.
 4. Через бібліотеку `argon2` обчислити Argon2id із випадковою сіллю. Викликати `User.create()` з фіксованим `_id: 'owner'`, `email`, `passwordHash` і часовими позначками. Повторна ініціалізація завершується повідомленням «Власник уже існує» без перезапису.
 5. Забутий пароль замінює локальний сценарій `scripts/change-password.ts` і команда `npm run owner:password`. Він двічі запитує новий пароль, записує новий хеш і відкликає всі сесії. Нового власника не створює.
-6. Обидві команди за замовчуванням працюють із базою для розробки. Для робочої бази додати [`-- --atlas`](09-deployment.md).
+6. Обидві команди за замовчуванням працюють із базою для розробки. Для робочої бази додати [`-- --atlas`](09-deployment.md). Якщо `MONGODB_URI` і `MONGODB_DB` уже задані в середовищі процесу, `.env.local` не читати.
 
 ### Чому хеш
 
@@ -64,7 +64,7 @@ export function verifyOwnerPassword(hash: string, password: string) {
 1. Після успішного входу створити новий випадковий токен із 32 байтів через [`randomBytes` у Node.js](https://nodejs.org/api/crypto.html#cryptorandombytessize-callback). Представити його як `base64url`. Замість повторного використання наявного токена видати новий.
 2. Записати в `sessions` відбиток SHA-256 від рядка токена як `_id`, `ownerId: 'owner'`, `createdAt` та `expiresAt`. Швидкий відбиток тут призначений виключно для випадкового токена. Паролі обробляє Argon2id.
 3. Запропонований строк дії — 30 днів від входу без автоматичного подовження. Задати той самий строк у cookie й базі. На кожному пристрої може бути окрема сесія.
-4. Передати токен лише в cookie. На HTTPS використовувати `__Host-porciia` з `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, без `Domain`. Для суто локального HTTP на `localhost` використовувати окреме ім’я `porciia-dev` без префікса `__Host-`. Не переносити цей виняток на телефон чи спільне середовище. Вибирати ім’я за протоколом запиту, а не за `NODE_ENV`, бо production-збірку теж перевіряють на `localhost`. [OWASP Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
+4. Передати токен лише в cookie. На HTTPS використовувати `__Host-porciia` з `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, без `Domain`. Для суто локального HTTP на `localhost` використовувати окреме ім’я `porciia-dev` без префікса `__Host-`. Не переносити цей виняток на телефон чи спільне середовище. Вибирати ім’я за протоколом запиту, а не за `NODE_ENV`, бо production-збірку теж перевіряють на `localhost`. Для HTTP на будь-якій іншій адресі теж використати `__Host-porciia`: браузер відхилить таку cookie, і вхід через незахищене з’єднання не спрацює. [OWASP Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
 5. На сервері `requireOwner()` читає cookie через `await cookies()`, перевіряє формат, шукає відбиток із `ownerId: 'owner'` та `expiresAt > now`. Повертає лише мінімальні дані. [Next.js cookies](https://nextjs.org/docs/app/api-reference/functions/cookies).
 6. Під час виходу видалити запис саме цієї сесії й очистити cookie з тим самим шляхом. Перейти на `/login`, очистити стан приватних форм. Якщо токен прострочений, також дозволити вихід.
 

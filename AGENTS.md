@@ -2,7 +2,7 @@
 
 A personal food diary web app for one owner, used mainly on an iPhone. Stack: Next.js App Router, strict TypeScript, shadcn/ui, Tailwind CSS, MongoDB through Mongoose.
 
-**Current state: specification only.** There is no application code yet. File paths, modules and commands in `docs/` describe the target. Check that something exists before you rely on it. Build in the stage order of [docs/08-delivery.md](docs/08-delivery.md).
+**Current state:** version 1 is built in the stage order of [docs/08-delivery.md](docs/08-delivery.md). Unticked boxes there and in the other documents are not done or not verified yet.
 
 ## Read before you work
 
@@ -56,7 +56,7 @@ The documents are the source of truth. If a task conflicts with them, or they do
 
 ## Commands
 
-There is no `package.json` yet. Stage 1 creates it, using npm, with these scripts: `dev`, `build`, `lint`, `typecheck`, `test`, `test:integration`, `test:e2e`, `db:setup`, `db:backup`, `owner:create`, `owner:password`. After that, `package.json` is the reference and this paragraph should be replaced.
+`package.json` lists the scripts. `npm run test:e2e` builds the application itself and starts it on port 3100. `db:*` and `owner:*` scripts use variables that are already set, otherwise `.env.local`.
 
 ## Checks
 
