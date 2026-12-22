@@ -17,6 +17,7 @@ Always read [GLOSSARY.md](GLOSSARY.md) and [docs/01-domain.md](docs/01-domain.md
 | Login, sessions, owner creation | [docs/06-access.md](docs/06-access.md) |
 | Manifest, icons, safe areas, iPhone checks | [docs/07-iphone.md](docs/07-iphone.md) |
 | Stages, test cases U/I/E, definition of done | [docs/08-delivery.md](docs/08-delivery.md) |
+| Hosting on Vercel and Atlas, local and test databases, backups | [docs/09-deployment.md](docs/09-deployment.md) |
 
 The documents are the source of truth. If a task conflicts with them, or they do not answer a question about behaviour, ask the owner. When a decision changes, update the document in the same change. Record decisions that are hard to reverse in `docs/adr/`.
 
@@ -48,19 +49,21 @@ The documents are the source of truth. If a task conflicts with them, or they do
 - Use Mongoose only, in the Node.js runtime. No separate `MongoClient`, no Edge Runtime.
 - Edit with a conditional write on `{_id, version}` plus `$inc: {version: 1}`. No unconditional `save()`, no blind `upsert`, no `__v`.
 - "Остання порція" writes the meal and the dishes in one transaction, and "Оновити записані порції" writes the dish and its meals in one. Both need a replica set. Pass the same session to every query and run them one after another. Never fall back to separate writes.
+- Vercel runs several instances. Keep nothing shared in process memory: failed logins live in `loginAttempts`.
 - Every private read function and Server Action checks the session itself, next to the data access. A check in a layout is not enough.
 
-**Out of scope for version 1:** registration, roles, `userId` fields, OAuth, password reset by email, offline mode, service worker, push notifications, a separate API server, client-side global state, hiding or archiving products and recipes, using a dish as an ingredient.
+**Out of scope for version 1:** registration, roles, `userId` fields, OAuth, password reset by email, offline mode, service worker, push notifications, a separate API server, client-side global state, hiding or archiving products and recipes, using a dish as an ingredient, a dark theme, daily calorie targets, keeping unsaved drafts in browser storage.
 
 ## Commands
 
-There is no `package.json` yet. Stage 1 creates it, using npm, with these scripts: `dev`, `build`, `lint`, `typecheck`, `test`, `test:integration`, `test:e2e`, `db:setup`, `owner:create`. After that, `package.json` is the reference and this paragraph should be replaced.
+There is no `package.json` yet. Stage 1 creates it, using npm, with these scripts: `dev`, `build`, `lint`, `typecheck`, `test`, `test:integration`, `test:e2e`, `db:setup`, `db:backup`, `owner:create`, `owner:password`. After that, `package.json` is the reference and this paragraph should be replaced.
 
 ## Checks
 
 - Before you report code as done, run `lint`, `typecheck` and the tests for what you changed. Say what you did not run.
 - Name tests after the case IDs in [docs/08-delivery.md](docs/08-delivery.md) (`U01`, `I07`, `E03`) when they cover one.
-- Integration tests use their own temporary database. They must never clear the working one.
+- Integration and end-to-end tests use their own temporary database named `porciia_test_*`. They must never clear any other one.
+- The working database is in Atlas and only the owner runs scripts against it. Never pass `--atlas` yourself. Local development and tests use the MongoDB server on port 27017 (replica set `rs0`). It also holds databases of the owner's other projects: touch only `porciia` and `porciia_test_*`.
 - Tick a checkbox in `docs/` only when the feature is implemented and verified. Items for a physical iPhone are ticked by the owner.
 
 ## Secrets
