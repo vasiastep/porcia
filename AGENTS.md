@@ -23,7 +23,7 @@ The documents are the source of truth. If a task conflicts with them, or they do
 ## Language
 
 - UI text, error messages and `docs/`: Ukrainian. Code, identifiers and commit messages: English.
-- Use the glossary terms and their code names: Продукт `Product`, Рецепт `Recipe`, Приготована страва `Dish`, Інгредієнт `Ingredient`, Прийом їжі `Meal`, Порція `Portion`, Поживність `Nutrition`, Готова вага `cookedWeightG`.
+- Use the glossary terms and their code names: Продукт `Product`, Рецепт `Recipe`, Позиція рецепта `RecipeItem`, Приготована страва `Dish`, Інгредієнт `Ingredient`, Прийом їжі `Meal`, Тип прийому їжі `mealType`, Порція `Portion`, Поживність `Nutrition`, Готова вага `cookedWeightG`, Страва, що готується `cooking`, Доступна страва `available`, Чернетка `draft`. `kind` means only the source type, `product` or `dish` (search also accepts `all`).
 - The database is `porciia` and the cookies are `__Host-porciia` and `porciia-dev`, with a double `i`. Only the repository is named `porcia`.
 
 ## Rules that are easy to break

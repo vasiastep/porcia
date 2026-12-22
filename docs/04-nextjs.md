@@ -139,7 +139,7 @@ type PortionInput =
 type MealInput = {
   eatenOn: string
   eatenAt: string
-  kind: 'breakfast' | 'lunch' | 'snack' | 'dinner'
+  mealType: 'breakfast' | 'lunch' | 'snack' | 'dinner'
   portions: PortionInput[]
   finish: Array<{ dishId: Id; expectedVersion: number }>
 }
