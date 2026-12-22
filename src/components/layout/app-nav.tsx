@@ -7,6 +7,7 @@ import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { logout } from '@/server/actions/auth'
+import { useVisitCounter } from './history'
 
 const SECTIONS = [
   { href: '/diary', label: 'Щоденник', icon: BookOpenIcon, paths: ['/diary'] },
@@ -18,6 +19,7 @@ const SECTIONS = [
 /** A record page has its own header and save bar, so the phone menu is hidden there. */
 export function AppNav() {
   const pathname = usePathname()
+  useVisitCounter()
   const isSection = SECTIONS.some(({ href }) => href === pathname)
 
   const links = (className: string, activeClassName: string) =>

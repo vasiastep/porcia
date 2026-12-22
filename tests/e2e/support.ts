@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test'
 import mongoose, { type Connection } from 'mongoose'
 import { clearTestDatabase, TEST_URI } from '../support/database'
@@ -63,3 +63,36 @@ export const test = base.extend<{ owner: Page; reset: void }, { db: Connection }
 })
 
 export { expect }
+
+type Values = { kcal: number; proteinG: number; fatG: number; carbsG: number }
+const stamps = (createdAt = new Date()) => ({ version: 1, createdAt, updatedAt: createdAt })
+
+/** Records that a scenario needs before it starts. What the scenario is about is entered in the browser. */
+export function seed(db: Connection) {
+  return {
+    async product(name: string, per100: Values) {
+      const _id = randomUUID()
+      await db.collection('products').insertOne({ _id: _id as never, name, per100, ...stamps() })
+      return { productId: _id, productVersion: 1, name, per100 }
+    },
+    async dish(
+      name: string,
+      preparedOn: string,
+      cookedWeightG: number,
+      ingredients: Array<{ productId: string; productVersion: number; name: string; per100: Values; grams: number }>,
+    ) {
+      const _id = randomUUID()
+      const lines = ingredients.map((line) => ({ lineId: randomUUID(), ...line }))
+      await db.collection('dishes').insertOne({
+        _id: _id as never, name, preparedOn, cookedWeightG, status: 'available', ingredients: lines, ...stamps(),
+      })
+      return _id
+    },
+    async meal(eatenOn: string, eatenAt: string, mealType: string, portions: Array<Record<string, unknown>>) {
+      const _id = randomUUID()
+      const lines = portions.map((line) => ({ lineId: randomUUID(), ...line }))
+      await db.collection('meals').insertOne({ _id: _id as never, eatenOn, eatenAt, mealType, portions: lines, ...stamps() })
+      return _id
+    },
+  }
+}

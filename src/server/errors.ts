@@ -1,7 +1,8 @@
 import 'server-only'
+import type { Failure } from '@/domain/contract'
 import type { ErrorCode } from '@/domain/types'
 
-type Details = { fields?: Record<string, string> }
+type Details = Pick<Failure, 'fields' | 'affectedMeals' | 'sources'>
 
 /** An expected failure. `message` is Ukrainian text that the owner may see. */
 export class AppError extends Error {
