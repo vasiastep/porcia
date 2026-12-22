@@ -1,5 +1,6 @@
 import { createInterface } from 'node:readline'
 import { Writable } from 'node:stream'
+import { ScriptError } from './environment'
 
 export type Prompt = {
   ask(question: string, options?: { hidden?: boolean }): Promise<string>
@@ -20,12 +21,14 @@ export function createPrompt(): Prompt {
 
   return {
     async ask(question, { hidden = false } = {}) {
-      process.stdout.write(question)
+      // The reader draws the line again while the answer is typed, so it has to know the question.
+      reader.setPrompt(question)
+      reader.prompt()
       muted = hidden
       const { value, done } = await lines.next()
       muted = false
       if (hidden) process.stdout.write('\n')
-      if (done) throw new Error('Input was closed')
+      if (done) throw new ScriptError('Введення перервано, нічого не змінено.')
       return value
     },
     close: () => reader.close(),
