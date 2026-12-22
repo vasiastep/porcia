@@ -23,7 +23,7 @@ The documents are the source of truth. If a task conflicts with them, or they do
 ## Language
 
 - UI text, error messages and `docs/`: Ukrainian. Code, identifiers and commit messages: English.
-- Use the glossary terms and their code names: Продукт `Product`, Рецепт `Recipe`, Позиція рецепта `RecipeItem`, Приготована страва `Dish`, Інгредієнт `Ingredient`, Прийом їжі `Meal`, Тип прийому їжі `mealType`, Порція `Portion`, Поживність `Nutrition`, Готова вага `cookedWeightG`, Страва, що готується `cooking`, Доступна страва `available`, Чернетка `draft`. `kind` means only the source type, `product` or `dish` (search also accepts `all`).
+- Use the glossary terms and their code names: Продукт `Product`, Рецепт `Recipe`, Позиція рецепта `RecipeItem`, Приготована страва `Dish`, Інгредієнт `Ingredient`, Прийом їжі `Meal`, Тип прийому їжі `mealType`, Порція `Portion`, Разова порція `oneOff`, Поживність `Nutrition`, Готова вага `cookedWeightG`, Страва, що готується `cooking`, Доступна страва `available`, Чернетка `draft`. `kind` means only the portion type, `product`, `dish` or `oneOff` (search accepts `product`, `dish` and `all`).
 - The database is `porciia` and the cookies are `__Host-porciia` and `porciia-dev`, with a double `i`. Only the repository is named `porcia`.
 
 ## Rules that are easy to break
@@ -31,6 +31,7 @@ The documents are the source of truth. If a task conflicts with them, or they do
 **Domain**
 - Only a saved `Meal` changes the day's totals. Creating or finishing a `Dish` never records consumption.
 - History is a snapshot. Dishes and meals keep their own `per100` values. Editing a product or recipe never recalculates saved records. Editing a dish updates its recorded portions only when the owner explicitly chooses it, see [docs/adr/0002-dish-corrections.md](docs/adr/0002-dish-corrections.md). Changing the grams of an existing line uses the values stored in that line. Only the explicit "Оновити показники" action on a line takes the current values of its source. Detect a changed source by comparing `per100`, never `version`.
+- A portion has one source, a product or a dish, or it is `oneOff`. A one-off portion stores a name and `total` for the whole portion, entered by the owner, with no grams or `per100`. It never appears in products or search.
 - Per-100 g values of a dish divide by `cookedWeightG`, never by the sum of ingredient weights.
 - A dish saved without `cookedWeightG` is `cooking` and cannot be a portion source. Entering the weight makes it `available`, and it never goes back to `cooking`.
 - Availability is set by the owner (`available` or `finished`). A `finished` dish cannot be added as a new portion. Do not track remaining grams.
@@ -38,7 +39,7 @@ The documents are the source of truth. If a task conflicts with them, or they do
 - Names are not unique. Identify dishes by id and show the preparation date.
 
 **Calculations and dates**
-- All nutrition formulas live in the pure module `src/domain/nutrition.ts`. The client uses it for preview and the server recalculates before saving. Never accept derived totals from the client.
+- All nutrition formulas live in the pure module `src/domain/nutrition.ts`. The client uses it for preview and the server recalculates before saving. Never accept derived totals from the client. The `total` of a one-off portion is owner input, not a derived value.
 - Store unrounded numbers. Round once, for display, after summing.
 - `preparedOn` and `eatenOn` are local calendar dates (`YYYY-MM-DD`). Never build them with `toISOString()` and never derive `eatenOn` from `createdAt`. Neither date may be later than today on the device.
 - The average in statistics excludes today. Sums and the chart include it.
@@ -49,7 +50,7 @@ The documents are the source of truth. If a task conflicts with them, or they do
 - "Остання порція" writes the meal and the dishes in one transaction, and "Оновити записані порції" writes the dish and its meals in one. Both need a replica set. Pass the same session to every query and run them one after another. Never fall back to separate writes.
 - Every private read function and Server Action checks the session itself, next to the data access. A check in a layout is not enough.
 
-**Out of scope for version 1:** registration, roles, `userId` fields, OAuth, password reset by email, offline mode, service worker, push notifications, a separate API server, client-side global state, hiding or archiving products and recipes.
+**Out of scope for version 1:** registration, roles, `userId` fields, OAuth, password reset by email, offline mode, service worker, push notifications, a separate API server, client-side global state, hiding or archiving products and recipes, using a dish as an ingredient.
 
 ## Commands
 
