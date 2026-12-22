@@ -75,3 +75,8 @@ out/
 .yarn/unplugged
 .yarn/install-state.gz
 .pnp.*
+
+### Coding agents
+# Personal Claude Code settings and its worktrees
+.claude/settings.local.json
+.claude/worktrees/

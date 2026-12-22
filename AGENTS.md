@@ -1,0 +1,65 @@
+# Порція: agent instructions
+
+A personal food diary web app for one owner, used mainly on an iPhone. Stack: Next.js App Router, strict TypeScript, shadcn/ui, Tailwind CSS, MongoDB through Mongoose.
+
+**Current state: specification only.** There is no application code yet. File paths, modules and commands in `docs/` describe the target. Check that something exists before you rely on it. Build in the stage order of [docs/08-delivery.md](docs/08-delivery.md).
+
+## Read before you work
+
+Always read [GLOSSARY.md](GLOSSARY.md) and [docs/01-domain.md](docs/01-domain.md) first. Then read what the task touches:
+
+| Task | Document |
+|---|---|
+| Calories, macros, statistics, number input and rounding | [docs/02-nutrition.md](docs/02-nutrition.md) |
+| Pages, routes, forms, mobile behaviour | [docs/03-mobile-flows.md](docs/03-mobile-flows.md) |
+| Module layout, queries, Server Actions, error codes | [docs/04-nextjs.md](docs/04-nextjs.md) |
+| Models, indexes, versioned writes, transactions | [docs/05-mongodb.md](docs/05-mongodb.md) |
+| Login, sessions, owner creation | [docs/06-access.md](docs/06-access.md) |
+| Manifest, icons, safe areas, iPhone checks | [docs/07-iphone.md](docs/07-iphone.md) |
+| Stages, test cases U/I/E, definition of done | [docs/08-delivery.md](docs/08-delivery.md) |
+
+The documents are the source of truth. If a task conflicts with them, or they do not answer a question about behaviour, ask the owner. When a decision changes, update the document in the same change. Record decisions that are hard to reverse in `docs/adr/`.
+
+## Language
+
+- UI text, error messages and `docs/`: Ukrainian. Code, identifiers and commit messages: English.
+- Use the glossary terms and their code names: Продукт `Product`, Рецепт `Recipe`, Приготована страва `Dish`, Інгредієнт `Ingredient`, Прийом їжі `Meal`, Порція `Portion`, Поживність `Nutrition`, Готова вага `cookedWeightG`.
+- The database is `porciia` and the cookies are `__Host-porciia` and `porciia-dev`, with a double `i`. Only the repository is named `porcia`.
+
+## Rules that are easy to break
+
+**Domain**
+- Only a saved `Meal` changes the day's totals. Creating or finishing a `Dish` never records consumption.
+- History is a snapshot. Dishes and meals keep their own `per100` values. Editing a product, recipe or dish never recalculates saved records. Changing the grams of an existing line uses the values stored in that line.
+- Per-100 g values of a dish divide by `cookedWeightG`, never by the sum of ingredient weights.
+- Availability is set by the owner (`available` or `finished`). Do not track remaining grams.
+- Names are not unique. Identify dishes by id and show the preparation date.
+
+**Calculations and dates**
+- All nutrition formulas live in the pure module `src/domain/nutrition.ts`. The client uses it for preview and the server recalculates before saving. Never accept derived totals from the client.
+- Store unrounded numbers. Round once, for display, after summing.
+- `preparedOn` and `eatenOn` are local calendar dates (`YYYY-MM-DD`). Never build them with `toISOString()` and never derive `eatenOn` from `createdAt`.
+
+**Data and access**
+- Use Mongoose only, in the Node.js runtime. No separate `MongoClient`, no Edge Runtime.
+- Edit with a conditional write on `{_id, version}` plus `$inc: {version: 1}`. No unconditional `save()`, no blind `upsert`, no `__v`.
+- "Остання порція" writes the meal and the dishes in one transaction, which needs a replica set. Pass the same session to every query and run them one after another. Never fall back to separate writes.
+- Every private read function and Server Action checks the session itself, next to the data access. A check in a layout is not enough.
+
+**Out of scope for version 1:** registration, roles, `userId` fields, OAuth, password reset by email, offline mode, service worker, push notifications, a separate API server, client-side global state, deleting products or recipes.
+
+## Commands
+
+There is no `package.json` yet. Stage 1 creates it, using npm, with these scripts: `dev`, `build`, `lint`, `typecheck`, `test`, `test:integration`, `test:e2e`, `db:setup`, `owner:create`. After that, `package.json` is the reference and this paragraph should be replaced.
+
+## Checks
+
+- Before you report code as done, run `lint`, `typecheck` and the tests for what you changed. Say what you did not run.
+- Name tests after the case IDs in [docs/08-delivery.md](docs/08-delivery.md) (`U01`, `I07`, `E03`) when they cover one.
+- Integration tests use their own temporary database. They must never clear the working one.
+- Tick a checkbox in `docs/` only when the feature is implemented and verified. Items for a physical iPhone are ticked by the owner.
+
+## Secrets
+
+- Do not open or print `.env`, `.env.local` or `.env.*.local`. Document variable names in `.env.example`, without values.
+- Never put the owner's password, hashes, session tokens, cookies or the database URI in code, seed data, logs or chat.
