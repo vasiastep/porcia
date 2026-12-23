@@ -10,7 +10,7 @@ Always read [GLOSSARY.md](GLOSSARY.md) and [docs/01-domain.md](docs/01-domain.md
 
 | Task | Document |
 |---|---|
-| Calories, macros, statistics, number input and rounding | [docs/02-nutrition.md](docs/02-nutrition.md) |
+| Calories, macros, daily goal, statistics, number input and rounding | [docs/02-nutrition.md](docs/02-nutrition.md) |
 | Pages, routes, forms, mobile behaviour | [docs/03-mobile-flows.md](docs/03-mobile-flows.md) |
 | Module layout, queries, Server Actions, error codes | [docs/04-nextjs.md](docs/04-nextjs.md) |
 | Models, indexes, versioned writes, transactions | [docs/05-mongodb.md](docs/05-mongodb.md) |
@@ -24,7 +24,7 @@ The documents are the source of truth. If a task conflicts with them, or they do
 ## Language
 
 - UI text, error messages and `docs/`: Ukrainian. Code, identifiers and commit messages: English.
-- Use the glossary terms and their code names: Продукт `Product`, Рецепт `Recipe`, Позиція рецепта `RecipeItem`, Приготована страва `Dish`, Інгредієнт `Ingredient`, Прийом їжі `Meal`, Тип прийому їжі `mealType`, Порція `Portion`, Разова порція `oneOff`, Поживність `Nutrition`, Готова вага `cookedWeightG`, Страва, що готується `cooking`, Доступна страва `available`, Чернетка `draft`. `kind` means only the portion type, `product`, `dish` or `oneOff` (search accepts `product`, `dish` and `all`).
+- Use the glossary terms and their code names: Продукт `Product`, Рецепт `Recipe`, Позиція рецепта `RecipeItem`, Приготована страва `Dish`, Інгредієнт `Ingredient`, Прийом їжі `Meal`, Тип прийому їжі `mealType`, Порція `Portion`, Разова порція `oneOff`, Поживність `Nutrition`, Готова вага `cookedWeightG`, Страва, що готується `cooking`, Доступна страва `available`, Ціль на день `Goal`, Чернетка `draft`. `kind` means only the portion type, `product`, `dish` or `oneOff` (search accepts `product`, `dish` and `all`).
 - The database is `porciia` and the cookies are `__Host-porciia` and `porciia-dev`, with a double `i`. Only the repository is named `porcia`.
 
 ## Rules that are easy to break
@@ -37,6 +37,7 @@ The documents are the source of truth. If a task conflicts with them, or they do
 - A dish saved without `cookedWeightG` is `cooking` and cannot be a portion source. Entering the weight makes it `available`, and it never goes back to `cooking`.
 - Availability is set by the owner (`available` or `finished`). A `finished` dish cannot be added as a new portion. Do not track remaining grams.
 - Only unused records can be deleted: a product that is in no recipe, dish or meal, a dish without recorded portions, and any recipe. Dishes do not reference recipes.
+- There is one daily goal for all days, past ones too. A new goal replaces the old one and no history of goals is kept, see [docs/adr/0003-one-daily-goal.md](docs/adr/0003-one-daily-goal.md). The goal is only compared with the totals: it never changes records or statistics and never blocks a save.
 - Names are not unique. Identify dishes by id and show the preparation date.
 
 **Calculations and dates**
@@ -52,7 +53,7 @@ The documents are the source of truth. If a task conflicts with them, or they do
 - Vercel runs several instances. Keep nothing shared in process memory: failed logins live in `loginAttempts`.
 - Every private read function and Server Action checks the session itself, next to the data access. A check in a layout is not enough.
 
-**Out of scope for version 1:** registration, roles, `userId` fields, OAuth, password reset by email, offline mode, service worker, push notifications, a separate API server, client-side global state, hiding or archiving products and recipes, using a dish as an ingredient, a dark theme, daily calorie targets, keeping unsaved drafts in browser storage.
+**Out of scope for version 1:** registration, roles, `userId` fields, OAuth, password reset by email, offline mode, service worker, push notifications, a separate API server, client-side global state, hiding or archiving products and recipes, using a dish as an ingredient, a dark theme, keeping unsaved drafts in browser storage.
 
 ## Commands
 

@@ -94,5 +94,8 @@ export function seed(db: Connection) {
       await db.collection('meals').insertOne({ _id: _id as never, eatenOn, eatenAt, mealType, portions: lines, ...stamps() })
       return _id
     },
+    async goal(perDay: Values) {
+      await db.collection('goals').insertOne({ _id: 'daily' as never, perDay, ...stamps() })
+    },
   }
 }

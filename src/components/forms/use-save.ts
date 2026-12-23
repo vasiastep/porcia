@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { Failure } from '@/domain/contract'
 
 const TIMEOUT_MS = 25_000
@@ -42,7 +43,8 @@ export function useSave() {
     if (!open.current) return null
     busy.current = false
     setPending(false)
-    if (result.ok) setDone(true)
+    // The form can leave the page right away, so `UnsavedGuard` has to know at once that nothing is unsaved.
+    if (result.ok) flushSync(() => setDone(true))
     else setFailure(result.code === 'SAVE_UNCONFIRMED' ? UNCONFIRMED : result)
     return result
   }

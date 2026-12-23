@@ -7,7 +7,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme="light"
-      className="toaster group"
+      // The messages have no buttons and lie over the header, so a touch goes through to the button below.
+      // Otherwise it also stops the timer on the iPhone, and the message stays there.
+      className="toaster group pointer-events-none"
       icons={{
         success: (
           <CircleCheckIcon className="size-4" />

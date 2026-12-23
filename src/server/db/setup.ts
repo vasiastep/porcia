@@ -2,9 +2,9 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import mongoose from 'mongoose'
 import { connectDb } from './connect'
-import { Dish, LoginAttempt, Meal, Product, Recipe, Session, User } from './models'
+import { Dish, Goal, LoginAttempt, Meal, Product, Recipe, Session, User } from './models'
 
-const MODELS = [Product, Recipe, Dish, Meal, User, Session, LoginAttempt]
+const MODELS = [Product, Recipe, Dish, Meal, Goal, User, Session, LoginAttempt]
 
 export class ReplicaSetRequiredError extends Error {
   override name = 'ReplicaSetRequiredError'

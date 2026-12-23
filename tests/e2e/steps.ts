@@ -30,10 +30,14 @@ export async function addProductLine(page: Page, name: string, grams: string) {
 
 type Values = { kcal: number; proteinG: number; fatG: number; carbsG: number }
 
-export async function fillProduct(scope: Page | Locator, values: Values) {
+export async function fillNutrition(scope: Page | Locator, values: Values) {
   await scope.getByLabel('Калорії, ккал').fill(String(values.kcal))
   await scope.getByLabel('Білки, г').fill(String(values.proteinG))
   await scope.getByLabel('Жири, г').fill(String(values.fatG))
   await scope.getByLabel('Вуглеводи, г').fill(String(values.carbsG))
+}
+
+export async function fillProduct(scope: Page | Locator, values: Values) {
+  await fillNutrition(scope, values)
   await scope.getByRole('button', { name: 'Зберегти продукт' }).click()
 }

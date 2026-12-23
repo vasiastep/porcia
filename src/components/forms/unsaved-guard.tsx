@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { goBack } from '@/components/layout/history'
+import { goBack, stopStep } from '@/components/layout/history'
 import { DiscardDialog, useReportDirty } from './discard'
 
 /**
@@ -37,10 +37,8 @@ export function UnsavedGuard({ dirty }: { dirty: boolean }) {
     }
     const onNavigate = (event: NavigateEvent) => {
       if (leaving.current || event.navigationType !== 'traverse' || !event.cancelable || event.defaultPrevented) return
-      const target = new URL(event.destination.url)
-      event.preventDefault()
-      // WebKit moves its history pointer even when the step is stopped, so repeating the step would go too far.
-      setLeave(() => () => router.replace(target.pathname + target.search))
+      const next = stopStep(event, router)
+      setLeave(() => next)
     }
     const navigation = 'navigation' in window ? window.navigation : null
     // The capture phase on `window` runs before the handlers of React.

@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { APPLE, BREAD, PUMPKIN } from '../support/samples'
+import { total } from './steps'
 import { day, expect, seed, test } from './support'
 
 const KEYBOARD = 336
@@ -78,13 +79,22 @@ for (const width of [320, 390, 430]) {
     await seed(db).meal(day(-1), '13:00', 'lunch', portions)
     const pages = [
       `/diary?date=${day()}`, '/diary/new', `/diary/${meal}`, '/dishes', '/dishes/new', `/dishes/${dish}`, `/dishes/${dish}?edit=1`,
-      '/products', '/products/new', `/products/${product.productId}`, '/dishes?tab=recipes', '/recipes/new', '/stats',
+      '/products', '/products/new', `/products/${product.productId}`, '/dishes?tab=recipes', '/recipes/new', '/diary/goal',
     ]
-    for (const path of pages) {
+    const visit = async (path: string) => {
       await page.goto(path)
       await expect(page.getByRole('heading').first()).toBeVisible()
       await expectNoSideScroll(page)
     }
+    for (const path of pages) await visit(path)
+    // Without a period the page shows only its title at first and then opens the last seven days.
+    await page.goto('/stats')
+    await expect(page.getByRole('link', { name: '7 днів' })).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByRole('table').first()).toBeVisible()
+    await expectNoSideScroll(page)
+    await seed(db).goal({ kcal: 12345, proteinG: 1234.5, fatG: 1234.5, carbsG: 1234.5 })
+    await visit(`/diary?date=${day()}`)
+    await expect(total(page).getByRole('listitem')).toHaveCount(4)
     const guest = await browser.newContext({ viewport: { width, height: 700 } })
     const login = await guest.newPage()
     await login.goto('/login')

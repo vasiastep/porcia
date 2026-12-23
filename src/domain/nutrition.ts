@@ -47,6 +47,11 @@ export function sameNutrition(first: Nutrition, second: Nutrition): boolean {
   return NUTRIENTS.every((nutrient) => Math.abs(first[nutrient] - second[nutrient]) <= TOLERANCE)
 }
 
+/** What is left to eat until the goal. Below zero when the day is over the goal. */
+export function leftToGoal(goal: Nutrition, eaten: Nutrition): Nutrition {
+  return eachNutrient((nutrient) => goal[nutrient] - eaten[nutrient])
+}
+
 /** `null` means a day without records. A day with water only has zeros. */
 export type DayNutrition = { date: string; total: Nutrition | null }
 

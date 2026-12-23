@@ -96,6 +96,9 @@ export type DayView = {
   previous: { date: string; meals: DayMeal[] }
 }
 
+/** One goal for all days, so it has no id and no date. */
+export type GoalView = { version: number; perDay: Nutrition }
+
 export type Saved = { ok: true; id: Id; version: number }
 export type Deleted = { ok: true; id: Id }
 export type Failure = {

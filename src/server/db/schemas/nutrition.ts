@@ -17,7 +17,7 @@ export const text = { type: String, required: true, trim: true, minlength: 1 }
 
 export type RecordBase = { _id: string; version: number; createdAt: Date; updatedAt: Date }
 
-/** Fields and options shared by the four domain collections. */
+/** Fields and options shared by the domain collections. */
 export const recordFields = {
   _id: { type: String, required: true },
   version: { type: Number, required: true, default: 1, min: 1, validate: Number.isInteger },

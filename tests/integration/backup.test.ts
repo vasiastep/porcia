@@ -6,9 +6,11 @@ import mongoose from 'mongoose'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createOwner } from '@/server/auth/owner'
 import { LoginAttempt, Session } from '@/server/db/models'
+import { saveGoal } from '@/server/actions/goal'
 import { createRecipe } from '@/server/actions/recipes'
 import { addressWithoutDatabase } from '../../scripts/lib/backup'
 import { dropTestDatabase, TEST_URI, testDatabaseName } from '../support/database'
+import { GOAL } from '../support/samples'
 import { addMeal, addPuree, dishPortion, ok } from './helpers'
 import { signIn } from './request'
 
@@ -36,6 +38,7 @@ describe('backup', () => {
     const puree = await addPuree(350)
     await addMeal([dishPortion(puree, 175)], { finish: [{ dishId: puree.id, expectedVersion: 1 }] })
     ok(await createRecipe({ id: crypto.randomUUID(), name: 'Пюре', items: [{ productId: puree.carrot.id, grams: 100 }] }))
+    ok(await saveGoal({ perDay: GOAL }))
     await LoginAttempt.collection.insertOne({ _id: 'key' as never, count: 1, expiresAt: new Date(Date.now() + 60_000) })
     expect(await Session.countDocuments()).toBe(1)
 
@@ -56,7 +59,7 @@ describe('backup', () => {
       ])
       expect(restore.status).toBe(0)
       const read = (name: string, db = source) => db.collection(name).find().sort({ _id: 1 }).toArray()
-      for (const name of ['products', 'recipes', 'dishes', 'meals', 'users']) {
+      for (const name of ['products', 'recipes', 'dishes', 'meals', 'goals', 'users']) {
         const records = await read(name)
         expect(records.length).toBeGreaterThan(0)
         expect(await read(name, copy)).toEqual(records)

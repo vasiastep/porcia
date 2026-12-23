@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { APPLE, BREAD, PUMPKIN } from '../support/samples'
-import { addNewMeal, fillProduct, pickSource } from './steps'
+import { addNewMeal, addProductLine, fillProduct, pickSource } from './steps'
 import { day, expect, seed, test } from './support'
 
 /** Holds the next Server Action until `release` is called. */
@@ -26,6 +26,8 @@ async function holdSave(page: Page) {
 
 const keep = (page: Page) => page.getByRole('button', { name: 'Продовжити редагування' }).click()
 const discard = (page: Page) => page.getByRole('button', { name: 'Відкинути зміни' }).click()
+/** The back gesture. `page.goBack()` would wait for a navigation that the form stops. */
+const swipeBack = (page: Page) => page.evaluate(() => history.back())
 
 test('a filled form in the panel is not lost without a question', async ({ owner: page }) => {
   await page.goto('/diary')
@@ -37,7 +39,7 @@ test('a filled form in the panel is not lost without a question', async ({ owner
   await panel.getByRole('button', { name: 'Закрити' }).click()
   await keep(page)
   await expect(panel.getByLabel('Назва')).toHaveValue('Торт')
-  await page.evaluate(() => history.back())
+  await swipeBack(page)
   await expect(page.getByRole('alertdialog')).toHaveCount(1)
   await keep(page)
   await panel.getByRole('button', { name: 'До пошуку' }).click()
@@ -112,6 +114,63 @@ test('a corrected product that was stored before leads to the stored record', as
   expect(await db.collection('products').countDocuments({ name: 'Яблуко' })).toBe(1)
 })
 
+test('a saved product and a saved recipe return to their lists without a question', async ({ owner: page }) => {
+  await page.goto('/products')
+  await page.getByRole('link', { name: 'Новий продукт' }).click()
+  await page.getByLabel('Назва').fill('Яблуко')
+  await fillProduct(page, APPLE)
+  await expect(page).toHaveURL(/\/products$/)
+
+  await page.goto('/dishes?tab=recipes')
+  await page.getByRole('link', { name: 'Новий рецепт' }).click()
+  await page.getByLabel('Назва').fill('Компот')
+  await addProductLine(page, 'Яблуко', '300')
+  await page.getByRole('button', { name: 'Зберегти рецепт' }).click()
+  await expect(page).toHaveURL(/\/dishes\?tab=recipes$/)
+  await expect(page.getByRole('link', { name: 'Компот' })).toBeVisible()
+})
+
+test('a form saved after a stopped back gesture returns to the page before it', async ({ owner: page }) => {
+  // The diary comes before the list, so a return that goes one page too far ends there.
+  await page.goto('/diary')
+  await page.getByRole('link', { name: 'Продукти' }).click()
+  await page.getByRole('link', { name: 'Новий продукт' }).click()
+  await page.getByLabel('Назва').fill('Яблуко')
+  await swipeBack(page)
+  await keep(page)
+  await fillProduct(page, APPLE)
+  await expect(page).toHaveURL(/\/products$/)
+  await expect(page.getByRole('link', { name: 'Яблуко' })).toBeVisible()
+})
+
+test('changes discarded at the second back gesture lead to the page before the form', async ({ owner: page }) => {
+  await page.goto('/diary')
+  await page.getByRole('link', { name: 'Продукти' }).click()
+  await page.getByRole('link', { name: 'Новий продукт' }).click()
+  await page.getByLabel('Назва').fill('Яблуко')
+  await swipeBack(page)
+  await keep(page)
+  await swipeBack(page)
+  await discard(page)
+  await expect(page).toHaveURL(/\/products$/)
+})
+
+test('the card of a dish saved after a stopped back gesture returns to the list', async ({ owner: page, db }) => {
+  await seed(db).product('Гарбуз', PUMPKIN)
+  await page.goto('/diary')
+  await page.getByRole('link', { name: 'Страви' }).click()
+  await page.getByRole('link', { name: 'Нова страва' }).click()
+  await page.getByLabel('Назва').fill('Пюре')
+  await addProductLine(page, 'Гарбуз', '300')
+  await page.getByLabel('Вага готової страви, г').fill('350')
+  await swipeBack(page)
+  await keep(page)
+  await page.getByRole('button', { name: 'Зберегти', exact: true }).click()
+  await expect(page).toHaveURL(/\/dishes\/[0-9a-f-]+$/)
+  await page.getByRole('button', { name: 'Назад' }).click()
+  await expect(page).toHaveURL(/\/dishes$/)
+})
+
 test('a link that clears the search also clears the field', async ({ owner: page, db }) => {
   await seed(db).product('Яблуко', APPLE)
   await page.goto('/products')
@@ -133,8 +192,12 @@ test('after editing a dish one step back leads to the list, and its card fills i
   await page.getByLabel('Вага готової страви, г').fill('360')
   await page.getByRole('button', { name: 'Зберегти', exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`/dishes/${dish}$`))
-  await page.getByRole('button', { name: 'Назад' }).click()
+  // The message lies over the button for four seconds and must not take the touch.
+  await expect(page.getByText('Страву збережено')).toBeVisible()
+  await page.getByRole('button', { name: 'Назад' }).click({ timeout: 2_000 })
   await expect(page).toHaveURL(/\/dishes$/)
+  // Leaving while the list is still loading would bring the page back to it.
+  await expect(page.getByRole('link', { name: 'Пюре' })).toBeVisible()
 
   await page.goto('/diary')
   await addNewMeal(page, 'Обід')
@@ -175,9 +238,6 @@ test('a failed logout is reported', async ({ owner: page }) => {
   await page.getByRole('menuitem', { name: 'Вийти' }).click()
   await expect(page.getByText('Не вдалося вийти')).toBeVisible()
   offline = false
-  // The message covers the menu button and stays while the pointer is over it.
-  await page.mouse.move(100, 600)
-  await expect(page.getByText('Не вдалося вийти')).toHaveCount(0)
   await page.getByRole('button', { name: 'Обліковий запис' }).click()
   await page.getByRole('menuitem', { name: 'Вийти' }).click()
   await expect(page).toHaveURL(/\/login/)

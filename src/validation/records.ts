@@ -5,6 +5,8 @@ import { MEAL_TYPES } from '@/domain/types'
 
 const WEIGHT = 'Введіть вагу, більшу за 0'
 const AMOUNT = 'Введіть число від 0'
+// The fields are half a phone wide. This space does not break, so the zero is never alone on a line.
+const GOAL = 'Введіть число, більше за\u00a00'
 
 const id = z.uuid('Неправильний ідентифікатор')
 const version = z.int().min(1)
@@ -140,6 +142,14 @@ export type RecipeInput = z.output<typeof recipeInputSchema>
 export type CreateRecipe = z.output<typeof createRecipeSchema>
 export type UpdateRecipe = z.output<typeof updateRecipeSchema>
 export type RecipeFromDish = z.output<typeof recipeFromDishSchema>
+
+const goalAmount = z.number(GOAL).positive(GOAL)
+/** The server knows the id of the only goal. No version means that there was no goal yet. */
+export const saveGoalSchema = z.strictObject({
+  expectedVersion: version.optional(),
+  perDay: z.strictObject({ kcal: goalAmount, proteinG: goalAmount, fatG: goalAmount, carbsG: goalAmount }),
+})
+export type SaveGoal = z.output<typeof saveGoalSchema>
 
 export const editSchema = z.strictObject(edit)
 export const idSchema = id

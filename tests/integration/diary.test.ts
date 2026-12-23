@@ -3,12 +3,14 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { addSource, mealDraft, newMealDraft } from '@/components/diary/meal-draft'
 import { isRefreshable, type SourceLine } from '@/components/sources/source-line'
 import { addDays } from '@/domain/dates'
+import { saveGoal } from '@/server/actions/goal'
 import { createMeal, updateMeal } from '@/server/actions/meals'
 import { createProduct, updateProduct } from '@/server/actions/products'
-import { Meal, Product } from '@/server/db/models'
+import { Goal, Meal, Product } from '@/server/db/models'
 import { getMeal, readDay } from '@/server/queries/diary'
+import { readGoal } from '@/server/queries/goal'
 import { getProduct, listProducts } from '@/server/queries/products'
-import { APPLE, BREAD } from '../support/samples'
+import { APPLE, BREAD, GOAL } from '../support/samples'
 import { addMeal, addProduct, mealInput, namesForMeal, ok, productPortion, search, TODAY } from './helpers'
 import { request, signIn } from './request'
 
@@ -20,7 +22,8 @@ describe('access', () => {
   it('I03 search and private actions without a session read and write nothing', async () => {
     const apple = await addProduct('Яблуко', APPLE)
     const meal = await addMeal([productPortion(apple, 150)])
-    const before = [await Product.find().lean(), await Meal.find().lean()]
+    const stored = async () => [await Product.find().lean(), await Meal.find().lean(), await Goal.find().lean()]
+    const before = await stored()
     request.cookies.clear()
 
     const found = await search({ context: 'meal', kind: 'all', q: 'яблуко' })
@@ -33,12 +36,13 @@ describe('access', () => {
       await updateProduct({ id: apple.id, expectedVersion: 1, name: 'Груша', per100: APPLE }),
       await createMeal(mealInput([productPortion(apple, 10)])),
       await updateMeal({ ...mealInput([productPortion(apple, 10)]), id: meal.id, expectedVersion: 1 }),
+      await saveGoal({ perDay: GOAL }),
     ]
     for (const answer of answers) expect(answer).toMatchObject({ ok: false, code: 'UNAUTHENTICATED' })
-    for (const read of [() => readDay(TODAY), () => listProducts(), () => getProduct(apple.id), () => getMeal(meal.id)]) {
+    for (const read of [() => readDay(TODAY), () => listProducts(), () => getProduct(apple.id), () => getMeal(meal.id), readGoal]) {
       await expect(read()).rejects.toMatchObject({ code: 'UNAUTHENTICATED' })
     }
-    expect([await Product.find().lean(), await Meal.find().lean()]).toEqual(before)
+    expect(await stored()).toEqual(before)
   })
 
   it('the search accepts only documented combinations and treats the text literally', async () => {

@@ -18,12 +18,18 @@ export function createPrompt(): Prompt {
   })
   const reader = createInterface({ input: process.stdin, output, terminal: process.stdin.isTTY === true })
   const lines = reader[Symbol.asyncIterator]()
+  let closed = false
+  reader.once('close', () => {
+    closed = true
+  })
 
   return {
     async ask(question, { hidden = false } = {}) {
       // The reader draws the line again while the answer is typed, so it has to know the question.
       reader.setPrompt(question)
-      reader.prompt()
+      // Answers from a pipe end before the last question. The lines that were read are still there.
+      if (closed) process.stdout.write(question)
+      else reader.prompt()
       muted = hidden
       const { value, done } = await lines.next()
       muted = false

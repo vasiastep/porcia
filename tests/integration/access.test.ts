@@ -155,7 +155,7 @@ describe('database', () => {
     await setupDatabase()
     const db = mongoose.connection.db!
     const names = (await db.listCollections().toArray()).map(({ name }) => name).sort()
-    expect(names).toEqual(['dishes', 'loginAttempts', 'meals', 'products', 'recipes', 'sessions', 'users'])
+    expect(names).toEqual(['dishes', 'goals', 'loginAttempts', 'meals', 'products', 'recipes', 'sessions', 'users'])
     const keys = async (name: string) => (await db.collection(name).indexes()).map(({ key }) => Object.keys(key).join())
     expect(await keys('meals')).toEqual(['_id', 'eatenOn,eatenAt,_id', 'portions.dishId', 'portions.productId'])
     expect(await keys('dishes')).toEqual(['_id', 'status,preparedOn,createdAt', 'preparedOn,createdAt'])
